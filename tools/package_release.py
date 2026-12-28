@@ -14,11 +14,11 @@ def package(library, version, commit, output):
     data = library.read_bytes()
     if data[:5] != b'\x7fELF\x02' or data[18:20] != b'\xb7\x00':
         raise ValueError('expected an ARM64 ELF library')
-    metadata = dict(schemaVersion=1, type='gladio', name='Gladio',
+    metadata = dict(schemaVersion=1, type='gladio', name='Malidio',
                     packageVersion=version, driverVersion=version,
                     libraryName='libGL.so.1', sha256=hashlib.sha256(data).hexdigest(),
                     sourceCommit=commit,
-                    description=f'Gladio Direct {version} for Android ARM64')
+                    description='Malidio by MXZR')
     output.mkdir(parents=True, exist_ok=True)
     path = output / f'Malidio {version}.zip'
     with zipfile.ZipFile(path, 'w', compression=zipfile.ZIP_DEFLATED) as archive:

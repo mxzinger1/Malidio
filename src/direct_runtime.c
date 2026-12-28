@@ -652,8 +652,13 @@ static void detect_host_capabilities(GLRenderer* renderer) {
             host->provokingVertex = (void (*)(GLenum))resolve_gles("glProvokingVertexEXT", NULL);
         else if (strcmp(name, "GL_ANGLE_provoking_vertex") == 0)
             host->provokingVertex = (void (*)(GLenum))resolve_gles("glProvokingVertexANGLE", NULL);
-                else if (strcmp(name, "GL_EXT_buffer_storage") == 0)
+                        else if (strcmp(name, "GL_EXT_buffer_storage") == 0) {
+#ifdef __ANDROID__
             host->bufferStorage = NULL;
+#else
+            host->bufferStorage = (PFNGLBUFFERSTORAGEEXTPROC)resolve_gles("glBufferStorageEXT", NULL);
+#endif
+        }
         else if (strcmp(name, "GL_EXT_depth_clamp") == 0)
             host->depthClamp = true;
         else if (strcmp(name, "GL_EXT_texture_border_clamp") == 0 ||

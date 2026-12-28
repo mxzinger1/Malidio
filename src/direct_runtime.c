@@ -745,7 +745,7 @@ int gd_context_bind(GDContext* c,GDTarget* draw,GDTarget* read) {
     if(old&&old->initialized)gd_dsa_materialize(0);
     if(old&&old!=c&&old->initialized){GLRenderer_drawImmediate(&old->renderer);glFlush();}
     if(c&&old==c&&draw==c->draw&&read==c->read){
-        if(c->initialized){
+        if(c->initialized && ((c->draw&&c->draw->direct)||(c->read&&c->read->direct))){
             GLClientState* s=&c->renderer.clientState;
             if(s->framebuffer[1]==c->default_draw) glBindFramebuffer(GL_DRAW_FRAMEBUFFER,c->default_draw);
             if(s->framebuffer[2]==c->default_read) glBindFramebuffer(GL_READ_FRAMEBUFFER,c->default_read);

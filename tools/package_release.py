@@ -9,8 +9,8 @@ from pathlib import Path
 
 
 def package(library, version, commit, output):
-    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}', version):
-        raise ValueError('version must use letters, numbers, dots, underscores, or hyphens')
+        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}', version):
+        raise ValueError('version must use letters, numbers, spaces, dots, underscores, or hyphens')
     data = library.read_bytes()
     if data[:5] != b'\x7fELF\x02' or data[18:20] != b'\xb7\x00':
         raise ValueError('expected an ARM64 ELF library')

@@ -9,8 +9,8 @@ from pathlib import Path
 
 
 def package(library, version, commit, output):
-    if not re.fullmatch(r'v[1-9][0-9]{0,8}', version):
-        raise ValueError('version must be v followed by a positive integer')
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}', version):
+        raise ValueError('version must use letters, numbers, dots, underscores, or hyphens')
     data = library.read_bytes()
     if data[:5] != b'\x7fELF\x02' or data[18:20] != b'\xb7\x00':
         raise ValueError('expected an ARM64 ELF library')
@@ -20,7 +20,7 @@ def package(library, version, commit, output):
                     sourceCommit=commit,
                     description=f'Gladio Direct {version} for Android ARM64')
     output.mkdir(parents=True, exist_ok=True)
-    path = output / f'Gladio-Direct-{version}.zip'
+    path = output / f'Malidio {version}.zip'
     with zipfile.ZipFile(path, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr('meta.json', json.dumps(metadata, indent=2) + '\n')
         archive.writestr('libGL.so.1', data)

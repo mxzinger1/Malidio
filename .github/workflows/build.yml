@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (letters, numbers, dots, underscores, or hyphens)'
+        description: 'Release String'
         required: true
         default: 'v1'
         type: string

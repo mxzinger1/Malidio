@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. v1, v2)'
+        description: 'Release version (letters, numbers, dots, underscores, or hyphens)'
         required: true
         default: 'v1'
         type: string
@@ -42,7 +42,7 @@ jobs:
           python3 tools/package_release.py --library dist/libGL.so.1 --version "${{ inputs.version }}" --commit "$GITHUB_SHA"
           cp LICENSE dist/LICENSE.LGPL-2.1
           cp third_party/ucpp/LICENSE dist/LICENSE.ucpp
-          (cd dist && sha256sum libGL.so.1 "Gladio-Direct-${{ inputs.version }}.zip" > SHA256SUMS)
+          (cd dist && sha256sum libGL.so.1 "Malidio ${{ inputs.version }}.zip" > SHA256SUMS)
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:

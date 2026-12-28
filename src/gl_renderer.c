@@ -273,11 +273,16 @@ static unsigned char* persistent_reserve_bound(GLRenderer* r, GLenum target, uns
     }
     const size_t absolute = s->page * (size_t)GD_STREAM_PAGE_BYTES + offset;
     s->offset = offset + bytes;
-    if (offset > 0 && s->frameKicks < GD_STREAM_MAX_FRAME_KICKS &&
+    static int streamKickEnabled = -1;
+    if (__builtin_expect(streamKickEnabled < 0, 0)) {
+        const char* env = getenv("GLADIO_STREAM_KICK");
+        streamKickEnabled = (env && strcmp(env, "1") == 0) ? 1 : 0;
+    }
+    if (streamKickEnabled && offset > 0 && s->frameKicks < GD_STREAM_MAX_FRAME_KICKS &&
         s->kickOffset && s->offset >= s->kickOffset) {
-        /* Kick previously queued draws on TBDR GPUs (e.g. Adreno) so games
-         * that call glFinish() per frame overlap GPU work with CPU submission
-         * while keeping large stream pages for big draws. */
+        /* Optional mid-frame kick for TBDR GPUs (e.g. Adreno) on games that
+         * call glFinish() per frame; disabled by default because it splits
+         * render passes and spikes stream latency on heavy streaming games. */
         glFlush();
         ++s->frameKicks;
         s->kickOffset = ((s->offset / GD_STREAM_KICK_BYTES) + 1u) * GD_STREAM_KICK_BYTES;
@@ -895,7 +900,7 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
     GLClientState *s = &r->clientState;
     bool genericOnly=s->program && (!s->vao->attribs[POSITION_ARRAY_INDEX].state ||
                                     !s->program->hasBuiltinAttributes);
-    bool arbVP = ARBProgram_isActive(GL_VERTEX_PROGRAM_ARB);
+    bool arbVP = !s->program && ARBProgram_isActive(GL_VERTEX_PROGRAM_ARB);
     if (s->program && !(genericOnly ? s->program->genericFast : s->program->conventionalFast))
         return reject_legacy(r, GD_PROGRAM);
     if (r->state.polygonMode != GL_FILL)
@@ -948,17 +953,20 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
                                r->state.colorSum,
                                r->state.fogCoordSource == GL_FOG_COORDINATE};
     GLint locations[VERTEX_ATTRIB_COUNT];
-    for(unsigned i=0;i<VERTEX_ATTRIB_COUNT;i++)locations[i]=-1;
     unsigned numArrays=GENERIC_VERTEX_ARRAY_INDEX;
     if(s->program){
         GLRenderer_bindProgram(r,s->program->id);
         ShaderConverter_updateBoundProgram();
         if(!genericOnly)
             memcpy(locations,s->program->location.attributes,GENERIC_VERTEX_ARRAY_INDEX*sizeof(GLint));
+        else
+            for(unsigned i=0;i<GENERIC_VERTEX_ARRAY_INDEX;i++)locations[i]=-1;
         uint32_t mask=genericOnly?s->program->genericInputMask:s->program->genericFastMask;
-        if(mask)numArrays=VERTEX_ATTRIB_COUNT;
-        for(unsigned i=0;i<MAX_GENERIC_VERTEX_ATTRIBS;i++)
-            if(mask&(1u<<i))locations[GENERIC_VERTEX_ARRAY_INDEX+i]=(GLint)i;
+        if(mask){
+            numArrays=VERTEX_ATTRIB_COUNT;
+            for(unsigned i=0;i<MAX_GENERIC_VERTEX_ATTRIBS;i++)
+                locations[GENERIC_VERTEX_ARRAY_INDEX+i]=(mask&(1u<<i))?(GLint)i:-1;
+        }
     }else if(arbVP){
         if(!GLRenderer_useARBProgram(r,true))return reject_legacy(r,GD_PROGRAM);
         ARBProgram* vp=s->arbProgram[indexOfGLTarget(GL_VERTEX_PROGRAM_ARB)];
@@ -972,12 +980,16 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
         memcpy(locations,material->location.attributes,GENERIC_VERTEX_ARRAY_INDEX*sizeof(GLint));
     }
     bool client = false, hasVBO = false;
+    const unsigned tex2dIdx = indexOfGLTarget(GL_TEXTURE_2D);
     for (unsigned i = 0; i < numArrays; i++) {
         GLVertexAttrib *a = &arrays[i];
         if (i >= TEXCOORD_ARRAY_INDEX && i < GENERIC_VERTEX_ARRAY_INDEX) {
-            GLTexture *t = s->texture[i - TEXCOORD_ARRAY_INDEX][indexOfGLTarget(GL_TEXTURE_2D)];
-            if (r->state.enabledTextures[i - TEXCOORD_ARRAY_INDEX] && a->state && t && t->normalizeCoords)
-                return reject_layout(r, GD_LAYOUT_RECT);
+            unsigned unit = i - TEXCOORD_ARRAY_INDEX;
+            if (r->state.enabledTextures[unit] && a->state) {
+                GLTexture *t = s->texture[unit][tex2dIdx];
+                if (t && t->normalizeCoords)
+                    return reject_layout(r, GD_LAYOUT_RECT);
+            }
         }
         if (!a->state || locations[i] < 0)
             continue;

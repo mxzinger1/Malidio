@@ -1,18 +1,8 @@
 name: Gladio standalone
 on:
-  push:
-  pull_request:
   workflow_dispatch:
-    inputs:
-      publish_release:
-        type: boolean
-        default: true
-      version:
-        description: "Version number (empty selects the next v1, v2, ...)"
-        type: string
-        default: ""
 concurrency:
-  group: gladio-release-${{ github.ref }}
+  group: gladio-build-${{ github.ref }}
   cancel-in-progress: false
 permissions:
   contents: read
@@ -32,8 +22,6 @@ jobs:
   android:
     needs: host
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865"'
@@ -45,28 +33,13 @@ jobs:
           "$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded dist/libGL.so.1
           python3 tools/check_exports.py dist/libGL.so.1
           git rev-parse HEAD > dist/commit.txt
-          cd dist && sha256sum libGL.so.1 > SHA256SUMS
-      - name: Package and publish versioned release
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REQUESTED_VERSION: ${{ inputs.version }}
-        run: |
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > /tmp/gladio-tags
-          VERSION=$(python3 - <<'PYVERSION'
-          import os, re
-          requested = os.environ['REQUESTED_VERSION'].strip()
-          if requested:
-              if not re.fullmatch(r'[1-9][0-9]{0,8}', requested):
-                  raise SystemExit('Version must be a positive integer, e.g. 1')
-              print('v' + requested)
-          else:
-              tags = open('/tmp/gladio-tags').read().splitlines()
-              print('v' + str(max([int(t[1:]) for t in tags if re.fullmatch(r'v[1-9][0-9]{0,8}', t)] + [0]) + 1))
-          PYVERSION
-          )
-          python3 tools/package_release.py --library dist/libGL.so.1 --version "$VERSION" --commit "$GITHUB_SHA"
+          python3 tools/package_release.py --library dist/libGL.so.1 --version "dev" --commit "$GITHUB_SHA"
           cp LICENSE dist/LICENSE.LGPL-2.1
           cp third_party/ucpp/LICENSE dist/LICENSE.ucpp
-          (cd dist && sha256sum libGL.so.1 "Gladio-Direct-$VERSION.zip" > SHA256SUMS)
-          gh release create "$VERSION" "dist/Gladio-Direct-$VERSION.zip" dist/libGL.so.1 dist/SHA256SUMS dist/commit.txt dist/LICENSE.LGPL-2.1 dist/LICENSE.ucpp --target "$GITHUB_SHA" --title "Gladio $VERSION" --notes "Import Gladio-Direct-$VERSION.zip through Ludashi Components → Gladio. Bundled Gladio remains available separately." --latest
+          (cd dist && sha256sum libGL.so.1 "Gladio-Direct-dev.zip" > SHA256SUMS)
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gladio-Direct-artifact
+          path: dist/
+          retention-days: 7

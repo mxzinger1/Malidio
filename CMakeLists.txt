@@ -34,6 +34,26 @@ if(ANDROID)
     target_link_options(GL PRIVATE -Wl,-soname,libGL.so.1)
     target_link_libraries(gladio_core PUBLIC log)
     target_link_libraries(GL PRIVATE android)
+
+    set(GD_AGGRESSIVE_CFLAGS
+        -O3
+        -flto=thin
+        -ffunction-sections
+        -fdata-sections
+        -fomit-frame-pointer
+        -funroll-loops
+        -fno-semantic-interposition
+        -DNDEBUG
+    )
+    set(GD_AGGRESSIVE_LDFLAGS
+        -flto=thin
+        -Wl,--gc-sections
+        -Wl,-O2
+    )
+    target_compile_options(gladio_preprocessor PRIVATE $<$<CONFIG:Release>:${GD_AGGRESSIVE_CFLAGS}>)
+    target_compile_options(gladio_core PRIVATE $<$<CONFIG:Release>:${GD_AGGRESSIVE_CFLAGS}>)
+    target_compile_options(GL PRIVATE $<$<CONFIG:Release>:${GD_AGGRESSIVE_CFLAGS}>)
+    target_link_options(GL PRIVATE $<$<CONFIG:Release>:${GD_AGGRESSIVE_LDFLAGS}>)
 endif()
 
 option(GLADIO_GPU_TESTS "Run host Mesa pbuffer rendering tests" OFF)

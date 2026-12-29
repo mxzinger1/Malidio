@@ -327,3 +327,54 @@ API(void, glGetQueryObjectui64vARB, (GLuint id, GLenum pname, GLuint64* params))
 API(void, glClampColorARB, (GLenum target, GLenum clamp)) {
     api_glClampColor(target, clamp);
 }
+
+/* --- ARB_separate_shader_objects (OpenGL 4.1 -> GLES 3.1 native) --- */
+extern void desktopProgramUniform1iv(GLuint, GLint, GLsizei, const GLint*) __asm__("glProgramUniform1iv");
+extern void desktopProgramUniform1fv(GLuint, GLint, GLsizei, const GLfloat*) __asm__("glProgramUniform1fv");
+extern void desktopProgramUniform2fv(GLuint, GLint, GLsizei, const GLfloat*) __asm__("glProgramUniform2fv");
+extern void desktopProgramUniform3fv(GLuint, GLint, GLsizei, const GLfloat*) __asm__("glProgramUniform3fv");
+extern void desktopProgramUniform4fv(GLuint, GLint, GLsizei, const GLfloat*) __asm__("glProgramUniform4fv");
+extern void desktopProgramUniformMatrix3fv(GLuint, GLint, GLsizei, GLboolean, const GLfloat*) __asm__("glProgramUniformMatrix3fv");
+extern void desktopProgramUniformMatrix4fv(GLuint, GLint, GLsizei, GLboolean, const GLfloat*) __asm__("glProgramUniformMatrix4fv");
+
+API(void, glProgramUniform1iv, (GLuint program, GLint location, GLsizei count, const GLint* value)) {
+    if (!gd_api_state_change())
+        return;
+    desktopProgramUniform1iv(program, location, count, value);
+}
+
+API(void, glProgramUniform1fv, (GLuint program, GLint location, GLsizei count, const GLfloat* value)) {
+    if (!gd_api_state_change())
+        return;
+    desktopProgramUniform1fv(program, location, count, value);
+}
+
+API(void, glProgramUniform2fv, (GLuint program, GLint location, GLsizei count, const GLfloat* value)) {
+    if (!gd_api_state_change())
+        return;
+    desktopProgramUniform2fv(program, location, count, value);
+}
+
+API(void, glProgramUniform3fv, (GLuint program, GLint location, GLsizei count, const GLfloat* value)) {
+    if (!gd_api_state_change())
+        return;
+    desktopProgramUniform3fv(program, location, count, value);
+}
+
+API(void, glProgramUniform4fv, (GLuint program, GLint location, GLsizei count, const GLfloat* value)) {
+    if (!gd_api_state_change())
+        return;
+    desktopProgramUniform4fv(program, location, count, value);
+}
+
+API(void, glProgramUniformMatrix3fv, (GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat* value)) {
+    if (!gd_api_state_change())
+        return;
+    desktopProgramUniformMatrix3fv(program, location, count, transpose, value);
+}
+
+API(void, glProgramUniformMatrix4fv, (GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat* value)) {
+    if (!gd_api_state_change())
+        return;
+    desktopProgramUniformMatrix4fv(program, location, count, transpose, value);
+}

@@ -3868,7 +3868,7 @@ void ShaderConverter_updateBoundProgram() {
             glUniform1f(program->location.fog[4], scale);
         }
     }
-}
+        
     else GLRenderer_useARBProgram(currentRenderer, true);
 }
 

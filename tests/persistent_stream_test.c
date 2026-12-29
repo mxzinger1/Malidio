@@ -33,7 +33,8 @@ static void* GL_APIENTRY map_range(GLenum target, GLintptr offset, GLsizeiptr si
 static GLboolean GL_APIENTRY unmap(GLenum target) { assert(bound==8); ++unmaps; return GL_TRUE; }
 static void GL_APIENTRY buffer_data(GLenum target, GLsizeiptr size, const void* data, GLenum usage) {
     assert(bound==7 && size<=sizeof(payload) && usage==GL_STREAM_DRAW);
-    memcpy(payload,data,size); ++writes;
+    if (data && size > 0) memcpy(payload,data,size);
+    ++writes;
 }
 static GLsync GL_APIENTRY fence(GLenum condition, GLbitfield flags) {
     assert(condition==GL_SYNC_GPU_COMMANDS_COMPLETE&&!flags);

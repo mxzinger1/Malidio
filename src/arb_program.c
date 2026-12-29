@@ -610,7 +610,8 @@ static void iterateASMCodeLines(ArrayMap* instructionMap, ASMSource* asmSource, 
                     case INST_SUB:
                         APPEND_ARITH_OP('-');
                         break;
-                    case INST_TEX:
+                                        case INST_TEX:
+                    case INST_TXB:
                     case INST_TXP: {
                         int slot = 0;
                         sscanf(src[1], "gd_Texture%d", &slot);
@@ -629,6 +630,10 @@ static void iterateASMCodeLines(ArrayMap* instructionMap, ASMSource* asmSource, 
 
                         if (inst == INST_TXP) {
                             ArrayBuffer_putString(shaderCode, "%s = textureProj(%s, %s, gd_TexEnv%d.lodBias)%s;\n", dst, src[1], src[0], slot, dstMask);
+                        }
+                        else if (inst == INST_TXB) {
+                            char* components = asmSource->samplerTypes[slot] == 2 ? "xy" : "xyz";
+                            ArrayBuffer_putString(shaderCode, "%s = texture(%s, %s.%s, %s.w + gd_TexEnv%d.lodBias)%s;\n", dst, src[1], src[0], components, src[0], slot, dstMask);
                         }
                         else {
                             char* components = asmSource->samplerTypes[slot] == 2 ? "xy" : "xyz";

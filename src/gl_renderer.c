@@ -1466,9 +1466,8 @@ void GLRenderer_drawImmediate(GLRenderer* renderer) {
         return;
     }
 
-    GLRenderer_disableUnusedVertexAttributes(renderer);
-
-        if (clientState->program) {
+            uint32_t keepEnabled = 0;
+    if (clientState->program) {
         GLuint lastBound = 0;
         for (int i = 0; i < VERTEX_ATTRIB_COUNT; i++) {
             if (clientState->vao->attribs[i].state && clientState->vao->attribs[i].boundArrayBuffer > 0 &&
@@ -1481,7 +1480,14 @@ void GLRenderer_drawImmediate(GLRenderer* renderer) {
                 int location = clientState->program->location.attributes[i];
                 GLRenderer_enableVertexAttribute(renderer, location);
                 glVertexAttribPointer(location, vertexAttrib->size, vertexAttrib->type, vertexAttrib->normalized, vertexAttrib->stride, vertexAttrib->pointer);
+                if (location < 32) keepEnabled |= (1u << location);
             }
+        }
+    }
+    for (int i = 0; i < ARRAY_SIZE(renderer->enabledVertexAttribs); i++) {
+        if (renderer->enabledVertexAttribs[i] && !(keepEnabled & (1u << i))) {
+            glDisableVertexAttribArray(i);
+            renderer->enabledVertexAttribs[i] = false;
         }
     }
 

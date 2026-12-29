@@ -34,9 +34,9 @@ static GLfloat *transpose_matrix(GLsizei count, unsigned columns, unsigned rows,
 
 #define DEFINE_UNIFORM_MATRIX_FV(NAME, REAL_NAME, COLS, ROWS) \
 API(void, NAME, (GLint location, GLsizei count, GLboolean transpose, const GLfloat *values)) { \
-    if (transpose && values) fprintf(stderr, "MAT %s v3=%.1f\n", #NAME, values[3]); \
     if (!gd_api_state_change()) \
         return; \
+    if (transpose && values) fprintf(stderr, "AFTER %s v3=%.1f\n", #NAME, values[3]); \
     if (count < 0) { \
         gd_api_error(GL_INVALID_VALUE); \
         return; \

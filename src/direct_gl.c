@@ -45,19 +45,6 @@ API(const GLubyte*, glGetString, (GLenum name)) {
     }
 }
 
-/* Lightweight state caches to cut redundant GLES calls under FEX/TBDR */
-static GLint cachedVp[4] = {0, 0, -1, -1};
-static GLint cachedScissor[4] = {0, 0, -1, -1};
-static GLboolean cachedColorMask[4] = {2, 2, 2, 2};
-static GLenum cachedDepthFunc = 0;
-static GLenum cachedBlendEq = 0;
-static GLenum cachedCullFace = 0;
-static GLenum cachedFrontFace = 0;
-static GLfloat cachedClearColor[4] = {-1.f, -1.f, -1.f, -1.f};
-static GLfloat cachedClearDepth = -1.f;
-static GLfloat cachedDepthRange[2] = {-1.f, -1.f};
-static GLfloat cachedLineWidth = -1.f;
-
 API(void, glClearColor, (GLfloat r, GLfloat g, GLfloat b, GLfloat a)) {
     if (state_change()) {
         glClearColor(r, g, b, a);
@@ -65,32 +52,18 @@ API(void, glClearColor, (GLfloat r, GLfloat g, GLfloat b, GLfloat a)) {
 }
 API(void, glClear, (GLbitfield mask)) { if (state_change() && GLRenderer_shouldDraw(currentRenderer)) glClear(mask); }
 API(void, glViewport, (GLint x, GLint y, GLsizei w, GLsizei h)) {
-    if (!ready()) return;
+    if (!state_change()) return;
     GLint cy = gd_clip_y(currentRenderer->clipHeight, y, h);
-    if (cachedVp[0] == x && cachedVp[1] == cy && cachedVp[2] == w && cachedVp[3] == h) return;
-    if (state_change()) {
-        glViewport(x, cy, w, h);
-        cachedVp[0] = x; cachedVp[1] = cy; cachedVp[2] = w; cachedVp[3] = h;
-    }
+    glViewport(x, cy, w, h);
 }
 API(void, glScissor, (GLint x, GLint y, GLsizei w, GLsizei h)) {
-    if (!ready()) return;
+    if (!state_change()) return;
     GLint cy = gd_clip_y(currentRenderer->clipHeight, y, h);
-    if (cachedScissor[0] == x && cachedScissor[1] == cy && cachedScissor[2] == w && cachedScissor[3] == h) return;
-    if (state_change()) {
-        glScissor(x, cy, w, h);
-        cachedScissor[0] = x; cachedScissor[1] = cy; cachedScissor[2] = w; cachedScissor[3] = h;
-    }
+    glScissor(x, cy, w, h);
 }
 API(void, glColorMask, (GLboolean r, GLboolean g, GLboolean b, GLboolean a)) {
-    GLboolean nr = r != 0, ng = g != 0, nb = b != 0, na = a != 0;
-    if (cachedColorMask[0] == nr && cachedColorMask[1] == ng &&
-        cachedColorMask[2] == nb && cachedColorMask[3] == na)
-        return;
     if (state_change()) {
-        glColorMask(r,g,b,a);
-        cachedColorMask[0] = nr; cachedColorMask[1] = ng;
-        cachedColorMask[2] = nb; cachedColorMask[3] = na;
+        glColorMask(r, g, b, a);
     }
 }
 API(void, glDepthMask, (GLboolean value)) {
@@ -106,26 +79,18 @@ API(void, glDepthMask, (GLboolean value)) {
     }
 }
 API(void, glDepthFunc, (GLenum func)) {
-    if (cachedDepthFunc == func) return;
     if (state_change()) {
         glDepthFunc(func);
-        cachedDepthFunc = func;
     }
 }
 API(void, glClearDepth, (double value)) {
-    GLfloat v = (GLfloat)value;
-    if (cachedClearDepth == v) return;
     if (state_change()) {
-        glClearDepthf(v);
-        cachedClearDepth = v;
+        glClearDepthf((GLfloat)value);
     }
 }
 API(void, glDepthRange, (double near, double far)) {
-    GLfloat n = (GLfloat)near, f = (GLfloat)far;
-    if (cachedDepthRange[0] == n && cachedDepthRange[1] == f) return;
     if (state_change()) {
-        glDepthRangef(n, f);
-        cachedDepthRange[0] = n; cachedDepthRange[1] = f;
+        glDepthRangef((GLfloat)near, (GLfloat)far);
     }
 }
 API(void, glBlendFunc, (GLenum src, GLenum dst)) {
@@ -142,31 +107,23 @@ API(void, glBlendFunc, (GLenum src, GLenum dst)) {
     }
 }
 API(void, glBlendEquation, (GLenum mode)) {
-    if (cachedBlendEq == mode) return;
     if (state_change()) {
         glBlendEquation(mode);
-        cachedBlendEq = mode;
     }
 }
 API(void, glCullFace, (GLenum mode)) {
-    if (cachedCullFace == mode) return;
     if (state_change()) {
         glCullFace(mode);
-        cachedCullFace = mode;
     }
 }
 API(void, glFrontFace, (GLenum mode)) {
-    if (cachedFrontFace == mode) return;
     if (state_change()) {
         glFrontFace(mode);
-        cachedFrontFace = mode;
     }
 }
 API(void, glLineWidth, (GLfloat width)) {
-    if (cachedLineWidth == width) return;
     if (state_change()) {
         glLineWidth(width);
-        cachedLineWidth = width;
     }
 }
 API(void, glPixelStorei, (GLenum pname, GLint param)) {

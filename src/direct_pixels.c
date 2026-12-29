@@ -81,17 +81,24 @@ static void desktop_read_pixels(GLint x,GLint y,GLsizei w,GLsizei h,GLenum forma
     GLBuffer* buffer=GLBuffer_getBound(GL_PIXEL_PACK_BUFFER);
     if(pbo&&(!buffer||(uintptr_t)pixels>(uint64_t)buffer->size||end>(uint64_t)buffer->size-(uintptr_t)pixels)){gd_api_error(GL_INVALID_OPERATION);return;}
     if(!pbo&&!pixels){gd_api_error(GL_INVALID_OPERATION);return;}
-    unsigned char* rgba=malloc(dense);unsigned char* converted=malloc((size_t)w*components);
-    if(!rgba||!converted){free(rgba);free(converted);gd_api_error(GL_OUT_OF_MEMORY);return;}
+    unsigned char* rgba=malloc(dense);
+    if(!rgba){gd_api_error(GL_OUT_OF_MEMORY);return;}
     glBindBuffer(GL_PIXEL_PACK_BUFFER,0);glPixelStorei(GL_PACK_ALIGNMENT,1);
     glPixelStorei(GL_PACK_ROW_LENGTH,0);glPixelStorei(GL_PACK_SKIP_ROWS,0);glPixelStorei(GL_PACK_SKIP_PIXELS,0);
     glReadPixels(x,y,w,h,GL_RGBA,GL_UNSIGNED_BYTE,rgba);GLenum error=glGetError();
     glPixelStorei(GL_PACK_ALIGNMENT,align);glPixelStorei(GL_PACK_ROW_LENGTH,row);
     glPixelStorei(GL_PACK_SKIP_ROWS,rows);glPixelStorei(GL_PACK_SKIP_PIXELS,cols);glBindBuffer(GL_PIXEL_PACK_BUFFER,pbo);
     if(error){gd_api_error(error);goto out;}
+    unsigned char* mapped=pixels;
+    if(pbo){
+        mapped=glMapBufferRange(GL_PIXEL_PACK_BUFFER,(GLintptr)pixels,end,GL_MAP_WRITE_BIT);
+        if(!mapped){gd_api_error(GL_INVALID_OPERATION);goto out;}
+    }
     for(int j=0;j<h;j++){
+        unsigned char* dstRow=mapped+start+(uint64_t)j*stride;
         for(int i=0;i<w;i++){
-            unsigned char* src=rgba+((size_t)j*w+i)*4;unsigned char* dst=converted+(size_t)i*components;
+            unsigned char* src=rgba+((size_t)j*w+i)*4;
+            unsigned char* dst=dstRow+(size_t)i*components;
             switch(format){
             case GL_BGRA:case GL_BGR:dst[0]=src[2];dst[1]=src[1];dst[2]=src[0];if(components==4)dst[3]=src[3];break;
             case GL_RGB:memcpy(dst,src,3);break;
@@ -99,11 +106,9 @@ static void desktop_read_pixels(GLint x,GLint y,GLsizei w,GLsizei h,GLenum forma
             case GL_GREEN:dst[0]=src[1];break;case GL_BLUE:dst[0]=src[2];break;case GL_ALPHA:dst[0]=src[3];break;
             case GL_LUMINANCE_ALPHA:dst[0]=src[0];dst[1]=src[3];break;}
         }
-        size_t offset=start+(uint64_t)j*stride;
-        if(pbo)glBufferSubData(GL_PIXEL_PACK_BUFFER,(GLintptr)pixels+offset,(GLsizeiptr)w*components,converted);
-        else memcpy((unsigned char*)pixels+offset,converted,(size_t)w*components);
     }
-out:free(rgba);free(converted);
+    if(pbo&&!glUnmapBuffer(GL_PIXEL_PACK_BUFFER))gd_api_error(GL_INVALID_OPERATION);
+out:free(rgba);
 }
 
 API(void,glReadPixels,(GLint x,GLint y,GLsizei w,GLsizei h,GLenum format,GLenum type,void* pixels)) { GD_STARTUP_WATCH();

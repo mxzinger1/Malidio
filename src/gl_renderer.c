@@ -2537,7 +2537,12 @@ void GLRenderer_setSamplerParameter(GLRenderer* renderer, GLuint sampler, GLenum
     switch (pname) {
         case GL_TEXTURE_WRAP_S:
         case GL_TEXTURE_WRAP_T:
-        case GL_TEXTURE_WRAP_R:
+        case GL_TEXTURE_WRAP_R: {
+            GLint param = (GLint)*params;
+            if (param == GL_CLAMP) param = GL_CLAMP_TO_EDGE;
+            glSamplerParameteri(sampler, pname, param);
+            break;
+        }
         case GL_TEXTURE_COMPARE_FUNC:
         case GL_TEXTURE_COMPARE_MODE:
         case GL_TEXTURE_MIN_FILTER:

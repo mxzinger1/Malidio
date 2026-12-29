@@ -21,26 +21,36 @@ GLuint GLFramebuffer_create() {
 }
 
 static void assignFBAttachment(GLenum target, GLuint attachment, FBAttachmentInfo* attachmentInfo) {
-    if (attachmentInfo->type == 0) return;
+    if (attachmentInfo->type == 0) {
+        glFramebufferTexture2D(target, attachment, GL_TEXTURE_2D, 0, 0);
+        return;
+    }
     if (attachmentInfo->type == GL_RENDERBUFFER) {
         glFramebufferRenderbuffer(target, attachment, attachmentInfo->type, attachmentInfo->id);
+    } else {
+        glFramebufferTexture2D(target, attachment, attachmentInfo->type, attachmentInfo->id, attachmentInfo->level);
     }
-    else glFramebufferTexture2D(target, attachment, attachmentInfo->type, attachmentInfo->id, attachmentInfo->level);
 }
 
 static void recreateFramebuffer(GLenum target, GLFramebuffer* framebuffer) {
     glBindFramebuffer(target, framebuffer->id);
 
     for (int i = 0; i < MAX_FB_COLOR_ATTACHMENTS; i++) {
-        assignFBAttachment(target, GL_COLOR_ATTACHMENT0 + i, &framebuffer->colorAttachment[i]);
+        if (framebuffer->colorAttachment[i].type != 0) {
+            assignFBAttachment(target, GL_COLOR_ATTACHMENT0 + i, &framebuffer->colorAttachment[i]);
+        }
     }
 
-    assignFBAttachment(target, GL_DEPTH_ATTACHMENT, &framebuffer->depthAttachment);
-    assignFBAttachment(target, GL_STENCIL_ATTACHMENT, &framebuffer->stencilAttachment);
+    if (framebuffer->depthAttachment.type != 0) {
+        assignFBAttachment(target, GL_DEPTH_ATTACHMENT, &framebuffer->depthAttachment);
+    }
+    if (framebuffer->stencilAttachment.type != 0) {
+        assignFBAttachment(target, GL_STENCIL_ATTACHMENT, &framebuffer->stencilAttachment);
+    }
 
     if (framebuffer->flags & FLAG_READ_BUFFER_NONE) glReadBuffer(GL_NONE);
     for (int i = 0, j = GETEXP(FLAG_READ_BUFFER_COLOR_ATTACHMENT); i < MAX_FB_COLOR_ATTACHMENTS; i++, j++) {
-        if (framebuffer->flags & (1<<j)) glReadBuffer(GL_COLOR_ATTACHMENT0 + i);
+        if (framebuffer->flags & (1 << j)) glReadBuffer(GL_COLOR_ATTACHMENT0 + i);
     }
 
     if (framebuffer->flags & FLAG_DRAW_BUFFER_NONE) {
@@ -51,7 +61,7 @@ static void recreateFramebuffer(GLenum target, GLFramebuffer* framebuffer) {
     GLenum drawBufs[MAX_FB_COLOR_ATTACHMENTS];
     int numDrawBufs = 0;
     for (int i = 0, j = GETEXP(FLAG_DRAW_BUFFER_COLOR_ATTACHMENT); i < MAX_FB_COLOR_ATTACHMENTS; i++, j++) {
-        if (framebuffer->flags & (1<<j)) drawBufs[numDrawBufs++] = GL_COLOR_ATTACHMENT0 + i;
+        if (framebuffer->flags & (1 << j)) drawBufs[numDrawBufs++] = GL_COLOR_ATTACHMENT0 + i;
     }
     if (numDrawBufs > 0) glDrawBuffers(numDrawBufs, drawBufs);
 }
@@ -86,14 +96,16 @@ void GLFramebuffer_bind(GLenum target, GLuint id) {
 
     if (target == GL_FRAMEBUFFER) {
         ARRAYS_FILL(currentRenderer->clientState.framebuffer, MAX_FRAMEBUFFER_TARGETS, id);
+    } else {
+        currentRenderer->clientState.framebuffer[targetIdx] = id;
     }
-    else currentRenderer->clientState.framebuffer[targetIdx] = id;
 
     if (currentRenderer->contextId != framebuffer->ownerId) {
         recreateFramebuffer(target, framebuffer);
         framebuffer->ownerId = currentRenderer->contextId;
+    } else {
+        glBindFramebuffer(target, framebuffer->id);
     }
-    else glBindFramebuffer(target, framebuffer->id);
     GLX_CONTEXT_UNLOCK();
 }
 
@@ -107,29 +119,30 @@ GLFramebuffer* GLFramebuffer_getBound(GLenum target) {
 
 void GLFramebuffer_setAttachment(GLenum target, GLenum attachment, GLenum objectType, GLuint objectId, uint8_t level) {
     GLFramebuffer* framebuffer = GLFramebuffer_getBound(target);
+    if (!framebuffer) return;
 
-    if (attachment >= GL_COLOR_ATTACHMENT0 && attachment <= GL_COLOR_ATTACHMENT31) {
+    if (attachment >= GL_COLOR_ATTACHMENT0 && attachment < GL_COLOR_ATTACHMENT0 + MAX_FB_COLOR_ATTACHMENTS) {
         int index = attachment - GL_COLOR_ATTACHMENT0;
         framebuffer->colorAttachment[index].type = objectType;
         framebuffer->colorAttachment[index].id = objectId;
         framebuffer->colorAttachment[index].level = level;
         assignFBAttachment(target, attachment, &framebuffer->colorAttachment[index]);
-    }
-    else {
-        if (attachment == GL_DEPTH_ATTACHMENT ||
-            attachment == GL_DEPTH_STENCIL_ATTACHMENT) {
-            framebuffer->depthAttachment.type = objectType;
-            framebuffer->depthAttachment.id = objectId;
-            framebuffer->depthAttachment.level = level;
-            assignFBAttachment(target, attachment, &framebuffer->depthAttachment);
-        }
-        if (attachment == GL_STENCIL_ATTACHMENT ||
-            attachment == GL_DEPTH_STENCIL_ATTACHMENT) {
-            framebuffer->stencilAttachment.type = objectType;
-            framebuffer->stencilAttachment.id = objectId;
-            framebuffer->stencilAttachment.level = level;
-            assignFBAttachment(target, attachment, &framebuffer->stencilAttachment);
-        }
+    } else if (attachment == GL_DEPTH_STENCIL_ATTACHMENT) {
+        framebuffer->depthAttachment.type = objectType;
+        framebuffer->depthAttachment.id = objectId;
+        framebuffer->depthAttachment.level = level;
+        framebuffer->stencilAttachment = framebuffer->depthAttachment;
+        assignFBAttachment(target, attachment, &framebuffer->depthAttachment);
+    } else if (attachment == GL_DEPTH_ATTACHMENT) {
+        framebuffer->depthAttachment.type = objectType;
+        framebuffer->depthAttachment.id = objectId;
+        framebuffer->depthAttachment.level = level;
+        assignFBAttachment(target, attachment, &framebuffer->depthAttachment);
+    } else if (attachment == GL_STENCIL_ATTACHMENT) {
+        framebuffer->stencilAttachment.type = objectType;
+        framebuffer->stencilAttachment.id = objectId;
+        framebuffer->stencilAttachment.level = level;
+        assignFBAttachment(target, attachment, &framebuffer->stencilAttachment);
     }
 }
 
@@ -139,6 +152,7 @@ void GLFramebuffer_delete(GLuint id) {
     for (int i = 0; i < MAX_FRAMEBUFFER_TARGETS; i++) {
         if (id == currentRenderer->clientState.framebuffer[i]) {
             wasBound = true;
+            break;
         }
     }
     if (wasBound) {
@@ -157,20 +171,20 @@ void GLFramebuffer_delete(GLuint id) {
 
 void GLFramebuffer_setReadBuffer(GLenum src) {
     GLFramebuffer* framebuffer = GLFramebuffer_getBound(GL_FRAMEBUFFER);
+    if (!framebuffer) return;
     BITMASK_UNSET(framebuffer->flags, FLAG_READ_BUFFER_NONE);
 
     for (int i = 0, j = GETEXP(FLAG_READ_BUFFER_COLOR_ATTACHMENT); i < MAX_FB_COLOR_ATTACHMENTS; i++, j++) {
-        BITMASK_UNSET(framebuffer->flags, (1<<j));
+        BITMASK_UNSET(framebuffer->flags, (1 << j));
     }
 
     bool success = false;
     if (src == GL_NONE) {
         BITMASK_SET(framebuffer->flags, FLAG_READ_BUFFER_NONE);
         success = true;
-    }
-    else if (src >= GL_COLOR_ATTACHMENT0 && src <= GL_COLOR_ATTACHMENT31) {
+    } else if (src >= GL_COLOR_ATTACHMENT0 && src < GL_COLOR_ATTACHMENT0 + MAX_FB_COLOR_ATTACHMENTS) {
         int index = (src - GL_COLOR_ATTACHMENT0) + GETEXP(FLAG_READ_BUFFER_COLOR_ATTACHMENT);
-        BITMASK_SET(framebuffer->flags, (1<<index));
+        BITMASK_SET(framebuffer->flags, (1 << index));
         success = true;
     }
 
@@ -179,21 +193,21 @@ void GLFramebuffer_setReadBuffer(GLenum src) {
 
 void GLFramebuffer_setDrawBuffers(GLuint count, GLenum* dst) {
     GLFramebuffer* framebuffer = GLFramebuffer_getBound(GL_FRAMEBUFFER);
+    if (!framebuffer) return;
     BITMASK_UNSET(framebuffer->flags, FLAG_DRAW_BUFFER_NONE);
 
     for (int i = 0, j = GETEXP(FLAG_DRAW_BUFFER_COLOR_ATTACHMENT); i < MAX_FB_COLOR_ATTACHMENTS; i++, j++) {
-        BITMASK_UNSET(framebuffer->flags, (1<<j));
+        BITMASK_UNSET(framebuffer->flags, (1 << j));
     }
 
     bool success = false;
-    for (int i = 0; i < count; i++) {
+    for (GLuint i = 0; i < count; i++) {
         if (dst[i] == GL_NONE) {
             BITMASK_SET(framebuffer->flags, FLAG_DRAW_BUFFER_NONE);
             success = true;
-        }
-        else if (dst[i] >= GL_COLOR_ATTACHMENT0 && dst[i] <= GL_COLOR_ATTACHMENT31) {
+        } else if (dst[i] >= GL_COLOR_ATTACHMENT0 && dst[i] < GL_COLOR_ATTACHMENT0 + MAX_FB_COLOR_ATTACHMENTS) {
             int index = (dst[i] - GL_COLOR_ATTACHMENT0) + GETEXP(FLAG_DRAW_BUFFER_COLOR_ATTACHMENT);
-            BITMASK_SET(framebuffer->flags, (1<<index));
+            BITMASK_SET(framebuffer->flags, (1 << index));
             success = true;
         }
     }
@@ -213,25 +227,26 @@ void GLFramebuffer_getParamsv(GLenum target, GLenum attachment, GLenum pname, GL
         GLFormatInfo* renderbufferFormat = GLFormats_queryInternalformat(GL_RENDERBUFFER, PREFERRED_RENDERBUFFER_FORMAT, 0, 0, NULL);
 
         switch (pname) {
-            case  GL_FRAMEBUFFER_ATTACHMENT_RED_SIZE:
+            case GL_FRAMEBUFFER_ATTACHMENT_RED_SIZE:
                 *params = framebufferFormat->redSize;
                 break;
-            case  GL_FRAMEBUFFER_ATTACHMENT_GREEN_SIZE:
+            case GL_FRAMEBUFFER_ATTACHMENT_GREEN_SIZE:
                 *params = framebufferFormat->greenSize;
                 break;
-            case  GL_FRAMEBUFFER_ATTACHMENT_BLUE_SIZE:
+            case GL_FRAMEBUFFER_ATTACHMENT_BLUE_SIZE:
                 *params = framebufferFormat->blueSize;
                 break;
-            case  GL_FRAMEBUFFER_ATTACHMENT_ALPHA_SIZE:
+            case GL_FRAMEBUFFER_ATTACHMENT_ALPHA_SIZE:
                 *params = framebufferFormat->alphaSize;
                 break;
-            case  GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE:
+            case GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE:
                 *params = renderbufferFormat->stencilSize;
                 break;
-            case  GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE:
+            case GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE:
                 *params = renderbufferFormat->depthSize;
                 break;
         }
+    } else {
+        glGetFramebufferAttachmentParameteriv(target, attachment, pname, params);
     }
-    else glGetFramebufferAttachmentParameteriv(target, attachment, pname, params);
 }

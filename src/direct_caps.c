@@ -322,12 +322,6 @@ API(void, glGetQueryObjecti64vARB, (GLuint id, GLenum pname, GLint64* params)) {
 API(void, glGetQueryObjectui64vARB, (GLuint id, GLenum pname, GLuint64* params)) {
     api_glGetQueryObjectui64v(id, pname, params);
 }
-
-/* The ARB entry point shares the desktop read-clamp implementation. */
-API(void, glClampColorARB, (GLenum target, GLenum clamp)) {
-    api_glClampColor(target, clamp);
-}
-
 /* --- ARB_separate_shader_objects (OpenGL 4.1 -> GLES 3.1 native) --- */
 extern void desktopProgramUniform1iv(GLuint, GLint, GLsizei, const GLint*) __asm__("glProgramUniform1iv");
 extern void desktopProgramUniform1fv(GLuint, GLint, GLsizei, const GLfloat*) __asm__("glProgramUniform1fv");
@@ -377,4 +371,9 @@ API(void, glProgramUniformMatrix4fv, (GLuint program, GLint location, GLsizei co
     if (!gd_api_state_change())
         return;
     desktopProgramUniformMatrix4fv(program, location, count, transpose, value);
+}
+
+/* The ARB entry point shares the desktop read-clamp implementation. */
+API(void, glClampColorARB, (GLenum target, GLenum clamp)) {
+    api_glClampColor(target, clamp);
 }

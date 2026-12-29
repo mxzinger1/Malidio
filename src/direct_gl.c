@@ -59,13 +59,8 @@ static GLfloat cachedDepthRange[2] = {-1.f, -1.f};
 static GLfloat cachedLineWidth = -1.f;
 
 API(void, glClearColor, (GLfloat r, GLfloat g, GLfloat b, GLfloat a)) {
-    if (cachedClearColor[0] == r && cachedClearColor[1] == g &&
-        cachedClearColor[2] == b && cachedClearColor[3] == a)
-        return;
     if (state_change()) {
-        glClearColor(r,g,b,a);
-        cachedClearColor[0] = r; cachedClearColor[1] = g;
-        cachedClearColor[2] = b; cachedClearColor[3] = a;
+        glClearColor(r, g, b, a);
     }
 }
 API(void, glClear, (GLbitfield mask)) { if (state_change() && GLRenderer_shouldDraw(currentRenderer)) glClear(mask); }

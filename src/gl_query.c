@@ -95,7 +95,14 @@ void GLQuery_getObjectParamsv(GLuint id, GLenum pname, GLint* params) {
     if (!query) return;
 
     if (pname == GL_QUERY_RESULT_AVAILABLE) {
-        *params = GL_TRUE;
+        if (query->target == GL_TIME_ELAPSED) {
+            *params = GL_TRUE;
+        }
+        else {
+            GLuint available = GL_FALSE;
+            glGetQueryObjectuiv(query->id, GL_QUERY_RESULT_AVAILABLE, &available);
+            *params = (GLint)available;
+        }
     }
     else if (pname == GL_QUERY_RESULT) {
         if (query->target == GL_TIME_ELAPSED) {

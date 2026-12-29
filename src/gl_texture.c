@@ -171,10 +171,20 @@ bool gd_bc_update_layers(GDBCLevel* p, GLint x, GLint y, GLint z, GLsizei w, GLs
     size_t layerPitch=pitch*(((size_t)p->height+3)/4),inputLayer=row*rows;
     size_t start=(size_t)z*layerPitch+(size_t)(y/4)*pitch+(size_t)(x/4)*block,total=bc_bytes(p);
     if(!pbo&&!p->buffer) {
-        if(!p->blocks)p->blocks=calloc(1,total);
-        if(!p->blocks||!data)return false;
+        if(!data)return false;
+        /* Upload directly to GPU buffer instead of retaining a duplicate CPU copy (p->blocks). */
+        GLint oldWrite;
+        glGetIntegerv(GL_COPY_WRITE_BUFFER_BINDING,&oldWrite);
+        glGenBuffers(1,&p->buffer);
+        if(!p->buffer)return false;
+        glBindBuffer(GL_COPY_WRITE_BUFFER,p->buffer);
+        glBufferData(GL_COPY_WRITE_BUFFER,total,NULL,GL_STATIC_COPY);
         for(GLsizei layer=0;layer<d;layer++)for(size_t i=0;i<rows;i++)
-            memcpy(p->blocks+start+(size_t)layer*layerPitch+i*pitch,(const char*)data+(size_t)layer*inputLayer+i*row,row);
+            glBufferSubData(GL_COPY_WRITE_BUFFER,
+                            start+(size_t)layer*layerPitch+i*pitch,
+                            row,
+                            (const char*)data+(size_t)layer*inputLayer+i*row);
+        glBindBuffer(GL_COPY_WRITE_BUFFER,oldWrite);
         return true;
     }
     GLint oldRead,oldWrite,unpack;

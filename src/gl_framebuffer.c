@@ -112,10 +112,15 @@ void GLFramebuffer_setAttachment(GLenum target, GLenum attachment, GLenum object
 }
 
 void GLFramebuffer_delete(GLuint id) {
+    if (id == 0) return;
+    bool wasBound = false;
     for (int i = 0; i < MAX_FRAMEBUFFER_TARGETS; i++) {
         if (id == currentRenderer->clientState.framebuffer[i]) {
-            GLFramebuffer_bind(GL_FRAMEBUFFER, 0);
+            wasBound = true;
         }
+    }
+    if (wasBound) {
+        GLFramebuffer_bind(GL_FRAMEBUFFER, 0);
     }
 
     GLX_CONTEXT_LOCK();

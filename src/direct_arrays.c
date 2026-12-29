@@ -333,7 +333,6 @@ static void native_attributes(unsigned vertices,unsigned instances){
     GLClientState* s=&currentRenderer->clientState;
     GLBuffer* binding=GLBuffer_getBound(GL_ARRAY_BUFFER);
     GLuint initialBinding=binding?binding->id:0;
-    GLuint lastBound=initialBinding;
     for(unsigned i=0;i<MAX_GENERIC_VERTEX_ATTRIBS;i++){
         GLVertexAttrib* a=attribute(GENERIC_VERTEX_ARRAY_INDEX+i);
         glVertexAttribDivisor(i,a->divisor);
@@ -350,10 +349,8 @@ static void native_attributes(unsigned vertices,unsigned instances){
                 GDStreamUpload upload=GLRenderer_stream(currentRenderer,GL_ARRAY_BUFFER,slot,bytes,ptr);
                 buffer=upload.buffer;
                 ptr=(const void*)(uintptr_t)upload.offset;
-                lastBound=buffer;
-            }else if(lastBound!=buffer){
+            }else{
                 glBindBuffer(GL_ARRAY_BUFFER,buffer);
-                lastBound=buffer;
             }
             if(a->separateBinding) {
                 glBindVertexBuffer(i,buffer,(GLintptr)ptr,a->stride);
@@ -371,7 +368,7 @@ static void native_attributes(unsigned vertices,unsigned instances){
             else glVertexAttrib4fv(i,currentRenderer->genericValues[i]);
         }
     }
-    if(lastBound!=initialBinding)glBindBuffer(GL_ARRAY_BUFFER,initialBinding);
+    glBindBuffer(GL_ARRAY_BUFFER,initialBinding);
     ShaderConverter_updateBoundProgram();(void)s;
 }
 API(void,glPrimitiveRestartIndex,(GLuint index)){

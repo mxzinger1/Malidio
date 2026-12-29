@@ -1470,12 +1470,16 @@ void GLRenderer_drawImmediate(GLRenderer* renderer) {
 
     GLRenderer_disableUnusedVertexAttributes(renderer);
 
-    if (clientState->program) {
+        if (clientState->program) {
+        GLuint lastBound = 0;
         for (int i = 0; i < VERTEX_ATTRIB_COUNT; i++) {
             if (clientState->vao->attribs[i].state && clientState->vao->attribs[i].boundArrayBuffer > 0 &&
                 clientState->program->location.attributes[i] >= 0) {
                 GLVertexAttrib* vertexAttrib = &clientState->vao->attribs[i];
-                glBindBuffer(GL_ARRAY_BUFFER, clientState->vao->attribs[i].boundArrayBuffer);
+                if (lastBound != vertexAttrib->boundArrayBuffer) {
+                    glBindBuffer(GL_ARRAY_BUFFER, vertexAttrib->boundArrayBuffer);
+                    lastBound = vertexAttrib->boundArrayBuffer;
+                }
                 int location = clientState->program->location.attributes[i];
                 GLRenderer_enableVertexAttribute(renderer, location);
                 glVertexAttribPointer(location, vertexAttrib->size, vertexAttrib->type, vertexAttrib->normalized, vertexAttrib->stride, vertexAttrib->pointer);

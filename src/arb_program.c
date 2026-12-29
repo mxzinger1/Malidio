@@ -547,8 +547,8 @@ static void iterateASMCodeLines(ArrayMap* instructionMap, ASMSource* asmSource, 
                     case INST_EX2:
                         APPEND_SCALAR_OP("exp2");
                         break;
-                    case INST_EXP:
-                        ArrayBuffer_putString(shaderCode, "%s = vec4(exp2(floor(%s.x)), fract(%s.x), exp2(%s.x), 1.0);\n", dst, src[0], src[1], src[0]);
+                                        case INST_EXP:
+                        ArrayBuffer_putString(shaderCode, "%s = vec4(exp2(floor(%s.x)), fract(%s.x), exp2(%s.x), 1.0);\n", dst, src[0], src[0], src[0]);
                         break;
                     case INST_FLR:
                         APPEND_SCALAR_OP("floor");

@@ -3670,123 +3670,205 @@ void ShaderConverter_getProgramiv(GLuint target, GLenum pname, GLint* params) {
 
 void ShaderConverter_updateBoundProgram() {
     GLClientState* clientState = &currentRenderer->clientState;
-    if (clientState->program) {
-        ShaderProgram* program = clientState->program;
+    if (!clientState->program) {
+        GLRenderer_useARBProgram(currentRenderer, true);
+        return;
+    }
 
-        GLint secondary=program->location.attributes[SECONDARY_COLOR_ARRAY_INDEX];
-        GLint fog=program->location.attributes[FOG_COORD_ARRAY_INDEX];
-        if(secondary>=0 && !clientState->vao->attribs[SECONDARY_COLOR_ARRAY_INDEX].state){
-            GLRenderer_disableVertexAttribute(currentRenderer,secondary);
-            glVertexAttrib4fv(secondary,currentRenderer->state.secondaryColor);
+    ShaderProgram* program = clientState->program;
+
+    static GLuint cachedProgramId = 0;
+    static float cachedAlphaFunc = -1.0f, cachedAlphaRef = -1.0f;
+    static float cachedMV[16], cachedP[16], cachedMVP[16], cachedTex[16], cachedNormal[9];
+    static bool hasMV = false, hasP = false, hasMVP = false, hasTex = false, hasNormal = false;
+    static float cachedFogColor[4], cachedFogD = 0.0f, cachedFogS = 0.0f, cachedFogE = 0.0f;
+    static bool hasFog = false;
+
+    if (cachedProgramId != program->id) {
+        cachedProgramId = program->id;
+        hasMV = hasP = hasMVP = hasTex = hasNormal = hasFog = false;
+        cachedAlphaFunc = -1.0f;
+    }
+
+    GLint secondary = program->location.attributes[SECONDARY_COLOR_ARRAY_INDEX];
+    GLint fog = program->location.attributes[FOG_COORD_ARRAY_INDEX];
+    if (secondary >= 0 && !clientState->vao->attribs[SECONDARY_COLOR_ARRAY_INDEX].state) {
+        GLRenderer_disableVertexAttribute(currentRenderer, secondary);
+        glVertexAttrib4fv(secondary, currentRenderer->state.secondaryColor);
+    }
+    if (fog >= 0 && !clientState->vao->attribs[FOG_COORD_ARRAY_INDEX].state) {
+        GLRenderer_disableVertexAttribute(currentRenderer, fog);
+        glVertexAttrib4f(fog, currentRenderer->state.fogCoord, 0, 0, 1);
+    }
+    if (program->hasBuiltinColor && program->location.attributes[COLOR_ARRAY_INDEX] != -1) {
+        GLVertexAttrib* colorAttrib = &clientState->vao->attribs[COLOR_ARRAY_INDEX];
+        if (!colorAttrib->state && !colorAttrib->boundArrayBuffer) {
+            GLRenderer_disableVertexAttribute(currentRenderer, program->location.attributes[COLOR_ARRAY_INDEX]);
+            glVertexAttrib4fv(program->location.attributes[COLOR_ARRAY_INDEX], currentRenderer->state.color);
         }
-        if(fog>=0 && !clientState->vao->attribs[FOG_COORD_ARRAY_INDEX].state){
-            GLRenderer_disableVertexAttribute(currentRenderer,fog);
-            glVertexAttrib4f(fog,currentRenderer->state.fogCoord,0,0,1);
+    }
+
+    if (!program->hasBuiltinUniforms) return;
+
+    if (program->location.alphaTest != -1) {
+        float func = (float)(currentRenderer->state.alphaTest.enabled ? currentRenderer->state.alphaTest.func : GL_ALWAYS);
+        float ref = currentRenderer->state.alphaTest.ref;
+        if (func != cachedAlphaFunc || ref != cachedAlphaRef) {
+            cachedAlphaFunc = func;
+            cachedAlphaRef = ref;
+            glUniform2f(program->location.alphaTest, func, ref);
         }
-        if (program->hasBuiltinColor && program->location.attributes[COLOR_ARRAY_INDEX] != -1) {
-            GLVertexAttrib* colorAttrib = &clientState->vao->attribs[COLOR_ARRAY_INDEX];
-            if (!colorAttrib->state && !colorAttrib->boundArrayBuffer) {
-                GLRenderer_disableVertexAttribute(currentRenderer, program->location.attributes[COLOR_ARRAY_INDEX]);
-                glVertexAttrib4fv(program->location.attributes[COLOR_ARRAY_INDEX], currentRenderer->state.color);
-            }
+    }
+
+    const float* mv = NULL;
+    const float* p = NULL;
+    bool mvDirty = false;
+    bool pDirty = false;
+
+    if (program->location.modelViewMatrix != -1 ||
+        program->location.modelViewProjectionMatrix != -1 ||
+        program->location.normalMatrix != -1) {
+        mv = GLRenderer_getMatrixFromStack(currentRenderer, MODEL_VIEW_MATRIX_INDEX);
+        if (!hasMV || memcmp(cachedMV, mv, sizeof(cachedMV)) != 0) {
+            memcpy(cachedMV, mv, sizeof(cachedMV));
+            hasMV = true;
+            mvDirty = true;
         }
+    }
 
-        if (program->hasBuiltinUniforms) {
-            if (program->location.alphaTest != -1) {
-                glUniform2f(program->location.alphaTest, currentRenderer->state.alphaTest.enabled ? currentRenderer->state.alphaTest.func : GL_ALWAYS, currentRenderer->state.alphaTest.ref);
-            }
+    if (program->location.projectionMatrix != -1 ||
+        program->location.modelViewProjectionMatrix != -1) {
+        p = GLRenderer_getMatrixFromStack(currentRenderer, PROJECTION_MATRIX_INDEX);
+        if (!hasP || memcmp(cachedP, p, sizeof(cachedP)) != 0) {
+            memcpy(cachedP, p, sizeof(cachedP));
+            hasP = true;
+            pDirty = true;
+        }
+    }
 
-            if (program->location.modelViewMatrix != -1) {
-                glUniformMatrix4fv(program->location.modelViewMatrix, 1, GL_FALSE, GLRenderer_getMatrixFromStack(currentRenderer, MODEL_VIEW_MATRIX_INDEX));
-            }
+    if (program->location.modelViewMatrix != -1 && mvDirty) {
+        glUniformMatrix4fv(program->location.modelViewMatrix, 1, GL_FALSE, cachedMV);
+    }
 
-            if (program->location.projectionMatrix != -1) {
-                glUniformMatrix4fv(program->location.projectionMatrix, 1, GL_FALSE, GLRenderer_getMatrixFromStack(currentRenderer, PROJECTION_MATRIX_INDEX));
-            }
+    if (program->location.projectionMatrix != -1 && pDirty) {
+        glUniformMatrix4fv(program->location.projectionMatrix, 1, GL_FALSE, cachedP);
+    }
 
-            if (program->location.modelViewProjectionMatrix != -1) {
-                float matrix[16];
-                mat4_multiply(matrix, GLRenderer_getMatrixFromStack(currentRenderer, PROJECTION_MATRIX_INDEX), GLRenderer_getMatrixFromStack(currentRenderer, MODEL_VIEW_MATRIX_INDEX));
-                glUniformMatrix4fv(program->location.modelViewProjectionMatrix, 1, GL_FALSE, matrix);
-            }
+    if (program->location.modelViewProjectionMatrix != -1 && (!hasMVP || mvDirty || pDirty)) {
+        mat4_multiply(cachedMVP, cachedP, cachedMV);
+        hasMVP = true;
+        glUniformMatrix4fv(program->location.modelViewProjectionMatrix, 1, GL_FALSE, cachedMVP);
+    }
 
+    bool anyTexMatrix = false;
+    for (int i = 0; i < MAX_TEXTURES; i++) {
+        if (program->location.textureMatrix[i] != -1) {
+            anyTexMatrix = true;
+            break;
+        }
+    }
+    if (anyTexMatrix) {
+        const float* tex = GLRenderer_getMatrixFromStack(currentRenderer, TEXTURE_MATRIX_INDEX);
+        if (!hasTex || memcmp(cachedTex, tex, sizeof(cachedTex)) != 0) {
+            memcpy(cachedTex, tex, sizeof(cachedTex));
+            hasTex = true;
             for (int i = 0; i < MAX_TEXTURES; i++) {
                 if (program->location.textureMatrix[i] != -1) {
-                    float* matrix = GLRenderer_getMatrixFromStack(currentRenderer, TEXTURE_MATRIX_INDEX);
-                    glUniformMatrix4fv(program->location.textureMatrix[i], 1, GL_FALSE, matrix);
+                    glUniformMatrix4fv(program->location.textureMatrix[i], 1, GL_FALSE, cachedTex);
                 }
-            }
-
-            if (program->location.normalMatrix != -1) {
-                float inverse[16], normal[9];
-                mat4_inverse(inverse,
-                             GLRenderer_getMatrixFromStack(currentRenderer, MODEL_VIEW_MATRIX_INDEX));
-                for (int col = 0; col < 3; col++)
-                    for (int row = 0; row < 3; row++)
-                        normal[col * 3 + row] = inverse[row * 4 + col];
-                glUniformMatrix3fv(program->location.normalMatrix, 1, GL_FALSE, normal);
-            }
-            if (program->builtinFlags & FLAG_LIGHT_SOURCE)
-                for (int i = 0; i < MAX_LIGHTS; i++) {
-                    GLint *loc = program->location.lights[i];
-                    bool active = false;
-                    for (int j = 0; j < 12; j++)
-                        active |= loc[j] >= 0;
-                    if (!active)
-                        continue;
-                    GLLight *light = &currentRenderer->lights[i];
-                    glUniform4fv(loc[0], 1, light->ambient);
-                    glUniform4fv(loc[1], 1, light->diffuse);
-                    glUniform4fv(loc[2], 1, light->specular);
-                    glUniform4fv(loc[3], 1, light->position);
-                    if (loc[4] >= 0) {
-                        float half[4] = {light->position[0], light->position[1], light->position[2], 0};
-                        float length = sqrtf(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
-                        if (length > 0)
-                            for (int j = 0; j < 3; j++)
-                                half[j] /= length;
-                        half[2] += 1;
-                        length = sqrtf(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
-                        if (length > 0)
-                            for (int j = 0; j < 3; j++)
-                                half[j] /= length;
-                        glUniform4fv(loc[4], 1, half);
-                    }
-                    glUniform3fv(loc[5], 1, light->spotDirection);
-                    glUniform1f(loc[6], light->spotCutoffExponent[1]);
-                    glUniform1f(loc[7], light->spotCutoffExponent[0] * 180.0f / 3.14159265358979323846f);
-                    glUniform1f(loc[8], cosf(light->spotCutoffExponent[0]));
-                    for (int j = 0; j < 3; j++)
-                        glUniform1f(loc[9 + j], light->attenuation[j]);
-                }
-            if (program->builtinFlags & FLAG_MATERIAL)
-                for (int i = 0; i < 2; i++) {
-                    GLint *loc = program->location.materials[i];
-                    bool active = false;
-                    for (int j = 0; j < 5; j++)
-                        active |= loc[j] >= 0;
-                    if (!active)
-                        continue;
-                    GLMaterial *material = &currentRenderer->materials[i];
-                    glUniform4fv(loc[0], 1, material->emission);
-                    glUniform4fv(loc[1], 1, material->ambient);
-                    glUniform4fv(loc[2], 1, material->diffuse);
-                    float specular[4] = {material->specular[0], material->specular[1],
-                                         material->specular[2], material->specularAlpha};
-                    glUniform4fv(loc[3], 1, specular);
-                    glUniform1f(loc[4], material->specular[3]);
-                }
-            if (program->location.fog[0] != -1) {
-                glUniform4fv(program->location.fog[0], 1, currentRenderer->state.fog.color);
-                glUniform1f(program->location.fog[1], currentRenderer->state.fog.density);
-                glUniform1f(program->location.fog[2], currentRenderer->state.fog.start);
-                glUniform1f(program->location.fog[3], currentRenderer->state.fog.end);
-
-                float scale = 1.0f / (currentRenderer->state.fog.end - currentRenderer->state.fog.start);
-                glUniform1f(program->location.fog[4], scale);
             }
         }
     }
+
+    if (program->location.normalMatrix != -1 && (!hasNormal || mvDirty)) {
+        float inverse[16];
+        mat4_inverse(inverse, cachedMV);
+        for (int col = 0; col < 3; col++)
+            for (int row = 0; row < 3; row++)
+                cachedNormal[col * 3 + row] = inverse[row * 4 + col];
+        hasNormal = true;
+        glUniformMatrix3fv(program->location.normalMatrix, 1, GL_FALSE, cachedNormal);
+    }
+
+    if (program->builtinFlags & FLAG_LIGHT_SOURCE) {
+        for (int i = 0; i < MAX_LIGHTS; i++) {
+            GLint* loc = program->location.lights[i];
+            bool active = false;
+            for (int j = 0; j < 12; j++)
+                active |= loc[j] >= 0;
+            if (!active) continue;
+
+            GLLight* light = &currentRenderer->lights[i];
+            glUniform4fv(loc[0], 1, light->ambient);
+            glUniform4fv(loc[1], 1, light->diffuse);
+            glUniform4fv(loc[2], 1, light->specular);
+            glUniform4fv(loc[3], 1, light->position);
+            if (loc[4] >= 0) {
+                float half[4] = {light->position[0], light->position[1], light->position[2], 0.0f};
+                float length = sqrtf(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
+                if (length > 0.0f) {
+                    float inv = 1.0f / length;
+                    half[0] *= inv; half[1] *= inv; half[2] *= inv;
+                }
+                half[2] += 1.0f;
+                length = sqrtf(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
+                if (length > 0.0f) {
+                    float inv = 1.0f / length;
+                    half[0] *= inv; half[1] *= inv; half[2] *= inv;
+                }
+                glUniform4fv(loc[4], 1, half);
+            }
+            glUniform3fv(loc[5], 1, light->spotDirection);
+            glUniform1f(loc[6], light->spotCutoffExponent[1]);
+            glUniform1f(loc[7], light->spotCutoffExponent[0] * (180.0f / 3.14159265358979323846f));
+            glUniform1f(loc[8], cosf(light->spotCutoffExponent[0]));
+            for (int j = 0; j < 3; j++)
+                glUniform1f(loc[9 + j], light->attenuation[j]);
+        }
+    }
+
+    if (program->builtinFlags & FLAG_MATERIAL) {
+        for (int i = 0; i < 2; i++) {
+            GLint* loc = program->location.materials[i];
+            bool active = false;
+            for (int j = 0; j < 5; j++)
+                active |= loc[j] >= 0;
+            if (!active) continue;
+
+            GLMaterial* material = &currentRenderer->materials[i];
+            glUniform4fv(loc[0], 1, material->emission);
+            glUniform4fv(loc[1], 1, material->ambient);
+            glUniform4fv(loc[2], 1, material->diffuse);
+            float specular[4] = {material->specular[0], material->specular[1],
+                                 material->specular[2], material->specularAlpha};
+            glUniform4fv(loc[3], 1, specular);
+            glUniform1f(loc[4], material->specular[3]);
+        }
+    }
+
+    if (program->location.fog[0] != -1) {
+        const float* fc = currentRenderer->state.fog.color;
+        float fd = currentRenderer->state.fog.density;
+        float fs = currentRenderer->state.fog.start;
+        float fe = currentRenderer->state.fog.end;
+        if (!hasFog || memcmp(cachedFogColor, fc, sizeof(cachedFogColor)) != 0 ||
+            cachedFogD != fd || cachedFogS != fs || cachedFogE != fe) {
+            memcpy(cachedFogColor, fc, sizeof(cachedFogColor));
+            cachedFogD = fd;
+            cachedFogS = fs;
+            cachedFogE = fe;
+            hasFog = true;
+
+            glUniform4fv(program->location.fog[0], 1, fc);
+            glUniform1f(program->location.fog[1], fd);
+            glUniform1f(program->location.fog[2], fs);
+            glUniform1f(program->location.fog[3], fe);
+            float range = fe - fs;
+            float scale = (range != 0.0f) ? (1.0f / range) : 0.0f;
+            glUniform1f(program->location.fog[4], scale);
+        }
+    }
+}
     else GLRenderer_useARBProgram(currentRenderer, true);
 }
 

@@ -44,13 +44,60 @@ API(const GLubyte*, glGetString, (GLenum name)) {
         default: set_error(GL_INVALID_ENUM); return NULL;
     }
 }
+
+/* Lightweight state caches to cut redundant GLES calls under FEX/TBDR */
+static GLint cachedVp[4] = {0, 0, -1, -1};
+static GLint cachedScissor[4] = {0, 0, -1, -1};
+static GLboolean cachedColorMask[4] = {2, 2, 2, 2};
+static GLenum cachedDepthFunc = 0;
+static GLenum cachedBlendEq = 0;
+static GLenum cachedCullFace = 0;
+static GLenum cachedFrontFace = 0;
+static GLfloat cachedClearColor[4] = {-1.f, -1.f, -1.f, -1.f};
+static GLfloat cachedClearDepth = -1.f;
+static GLfloat cachedDepthRange[2] = {-1.f, -1.f};
+static GLfloat cachedLineWidth = -1.f;
+
 API(void, glClearColor, (GLfloat r, GLfloat g, GLfloat b, GLfloat a)) {
-    if (state_change()) glClearColor(r,g,b,a);
+    if (cachedClearColor[0] == r && cachedClearColor[1] == g &&
+        cachedClearColor[2] == b && cachedClearColor[3] == a)
+        return;
+    if (state_change()) {
+        glClearColor(r,g,b,a);
+        cachedClearColor[0] = r; cachedClearColor[1] = g;
+        cachedClearColor[2] = b; cachedClearColor[3] = a;
+    }
 }
 API(void, glClear, (GLbitfield mask)) { if (state_change() && GLRenderer_shouldDraw(currentRenderer)) glClear(mask); }
-API(void, glViewport, (GLint x, GLint y, GLsizei w, GLsizei h)) { if (state_change()) glViewport(x,gd_clip_y(currentRenderer->clipHeight,y,h),w,h); }
-API(void, glScissor, (GLint x, GLint y, GLsizei w, GLsizei h)) { if (state_change()) glScissor(x,gd_clip_y(currentRenderer->clipHeight,y,h),w,h); }
-API(void, glColorMask, (GLboolean r, GLboolean g, GLboolean b, GLboolean a)) { if (state_change()) glColorMask(r,g,b,a); }
+API(void, glViewport, (GLint x, GLint y, GLsizei w, GLsizei h)) {
+    if (!ready()) return;
+    GLint cy = gd_clip_y(currentRenderer->clipHeight, y, h);
+    if (cachedVp[0] == x && cachedVp[1] == cy && cachedVp[2] == w && cachedVp[3] == h) return;
+    if (state_change()) {
+        glViewport(x, cy, w, h);
+        cachedVp[0] = x; cachedVp[1] = cy; cachedVp[2] = w; cachedVp[3] = h;
+    }
+}
+API(void, glScissor, (GLint x, GLint y, GLsizei w, GLsizei h)) {
+    if (!ready()) return;
+    GLint cy = gd_clip_y(currentRenderer->clipHeight, y, h);
+    if (cachedScissor[0] == x && cachedScissor[1] == cy && cachedScissor[2] == w && cachedScissor[3] == h) return;
+    if (state_change()) {
+        glScissor(x, cy, w, h);
+        cachedScissor[0] = x; cachedScissor[1] = cy; cachedScissor[2] = w; cachedScissor[3] = h;
+    }
+}
+API(void, glColorMask, (GLboolean r, GLboolean g, GLboolean b, GLboolean a)) {
+    GLboolean nr = r != 0, ng = g != 0, nb = b != 0, na = a != 0;
+    if (cachedColorMask[0] == nr && cachedColorMask[1] == ng &&
+        cachedColorMask[2] == nb && cachedColorMask[3] == na)
+        return;
+    if (state_change()) {
+        glColorMask(r,g,b,a);
+        cachedColorMask[0] = nr; cachedColorMask[1] = ng;
+        cachedColorMask[2] = nb; cachedColorMask[3] = na;
+    }
+}
 API(void, glDepthMask, (GLboolean value)) {
     if (GD_LIST_RECORD(GD_LIST_glDepthMask, (double[]){value ? 1 : 0}, 1)) return;
     bool flag = value != 0;
@@ -63,9 +110,29 @@ API(void, glDepthMask, (GLboolean value)) {
         currentRenderer->depthMask = flag;
     }
 }
-API(void, glDepthFunc, (GLenum func)) { if (state_change()) glDepthFunc(func); }
-API(void, glClearDepth, (double value)) { if (state_change()) glClearDepthf((GLfloat)value); }
-API(void, glDepthRange, (double near, double far)) { if (state_change()) glDepthRangef((GLfloat)near, (GLfloat)far); }
+API(void, glDepthFunc, (GLenum func)) {
+    if (cachedDepthFunc == func) return;
+    if (state_change()) {
+        glDepthFunc(func);
+        cachedDepthFunc = func;
+    }
+}
+API(void, glClearDepth, (double value)) {
+    GLfloat v = (GLfloat)value;
+    if (cachedClearDepth == v) return;
+    if (state_change()) {
+        glClearDepthf(v);
+        cachedClearDepth = v;
+    }
+}
+API(void, glDepthRange, (double near, double far)) {
+    GLfloat n = (GLfloat)near, f = (GLfloat)far;
+    if (cachedDepthRange[0] == n && cachedDepthRange[1] == f) return;
+    if (state_change()) {
+        glDepthRangef(n, f);
+        cachedDepthRange[0] = n; cachedDepthRange[1] = f;
+    }
+}
 API(void, glBlendFunc, (GLenum src, GLenum dst)) {
     if (GD_LIST_RECORD(GD_LIST_glBlendFunc, (double[]){src, dst}, 2)) return;
     if (currentRenderer && !currentRenderer->activeMesh &&
@@ -79,10 +146,34 @@ API(void, glBlendFunc, (GLenum src, GLenum dst)) {
         currentRenderer->blendDst = dst;
     }
 }
-API(void, glBlendEquation, (GLenum mode)) { if (state_change()) glBlendEquation(mode); }
-API(void, glCullFace, (GLenum mode)) { if (state_change()) glCullFace(mode); }
-API(void, glFrontFace, (GLenum mode)) { if (state_change()) glFrontFace(mode); }
-API(void, glLineWidth, (GLfloat width)) { if (state_change()) glLineWidth(width); }
+API(void, glBlendEquation, (GLenum mode)) {
+    if (cachedBlendEq == mode) return;
+    if (state_change()) {
+        glBlendEquation(mode);
+        cachedBlendEq = mode;
+    }
+}
+API(void, glCullFace, (GLenum mode)) {
+    if (cachedCullFace == mode) return;
+    if (state_change()) {
+        glCullFace(mode);
+        cachedCullFace = mode;
+    }
+}
+API(void, glFrontFace, (GLenum mode)) {
+    if (cachedFrontFace == mode) return;
+    if (state_change()) {
+        glFrontFace(mode);
+        cachedFrontFace = mode;
+    }
+}
+API(void, glLineWidth, (GLfloat width)) {
+    if (cachedLineWidth == width) return;
+    if (state_change()) {
+        glLineWidth(width);
+        cachedLineWidth = width;
+    }
+}
 API(void, glPixelStorei, (GLenum pname, GLint param)) {
     if (!state_change()) return;
     if (pname==0x806c || pname==0x806b) {
@@ -101,7 +192,12 @@ API(void, glFinish, (void)) { GD_STARTUP_WATCH();
     GLRenderer_resetStreamKicks(currentRenderer);
     gd_profile_end(&currentRenderer->profile,GD_FINISH,start,0);
 }
-API(void, glFlush, (void)) { GD_STARTUP_WATCH(); if(state_change()&&!gd_glx_flush_front(false)){glFlush();GLRenderer_profileError(currentRenderer,"flush");} }
+API(void, glFlush, (void)) {
+    GD_STARTUP_WATCH();
+    if (!state_change()) return;
+    /* Only flush when presenting front buffer; mid-frame glFlush stalls Mali TBDR. */
+    (void)gd_glx_flush_front(false);
+}
 static bool cap_unchanged(GLenum cap, bool state) {
     if (!currentRenderer || currentRenderer->activeMesh) return false;
     uint32_t bit = 0;
@@ -317,6 +413,9 @@ API(void, glGetProgramInfoLog, (GLuint id, GLsizei size, GLsizei* length, GLchar
     if (state_change()) glGetProgramInfoLog(id,size,length,log);
 }
 API(void, glUseProgram, (GLuint id)) {
+    if (!ready()) return;
+    GLuint cur = currentRenderer->clientState.program ? currentRenderer->clientState.program->id : 0;
+    if (cur == id && !currentRenderer->activeMesh) return;
     if (!state_change()) return;
     GLRenderer_restoreImmediateState(currentRenderer);
     if (!ShaderConverter_useProgram(id)) set_error(GL_INVALID_OPERATION);

@@ -1362,7 +1362,6 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
         glDrawArrays(mode, 0, count);
     else if (type) {
         if (ebo) {
-     if (ebo) {
          glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo->id);
      }
         } else if (combineIndices) {

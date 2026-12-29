@@ -1022,9 +1022,7 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
                    can be both synchronizing and illegal without MAP_READ. */
                 if (rangeEnd==UINT32_MAX || rangeStart>rangeEnd) {
                     uint64_t scanStart=gd_profile_start(&r->profile);
-                    GLint previous=0;
-                    glGetIntegerv(GL_COPY_READ_BUFFER_BINDING,&previous);
-                    glBindBuffer(GL_COPY_READ_BUFFER,ebo->id);
+                                        glBindBuffer(GL_COPY_READ_BUFFER,ebo->id);
                     const unsigned char* mapped=glMapBufferRange(GL_COPY_READ_BUFFER,
                         (GLintptr)(uintptr_t)indices,(GLsizeiptr)indexBytes,GL_MAP_READ_BIT);
                     low=UINT32_MAX;high=0;
@@ -1037,7 +1035,7 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
                         }
                     }
                     bool ok=mapped&&glUnmapBuffer(GL_COPY_READ_BUFFER);
-                    glBindBuffer(GL_COPY_READ_BUFFER,previous);
+                    glBindBuffer(GL_COPY_READ_BUFFER,0);
                     gd_profile_end(&r->profile,GD_INDEX_SCAN,scanStart,indexBytes);
                     if(!ok)return reject_legacy(r,GD_INDICES);
                 }

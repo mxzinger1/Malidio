@@ -342,14 +342,7 @@ void GLRenderer_destroyPersistentStreams(GLRenderer* r) {
 
 static void upload_ring_data(GLRenderer* r, GLenum target, size_t offset, size_t bytes, const void* data) {
     if (!bytes || !data) return;
-    void* dst = glMapBufferRange(target, (GLintptr)offset, (GLsizeiptr)bytes,
-                                 GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
-    if (dst) {
-        memcpy(dst, data, bytes);
-        glUnmapBuffer(target);
-    } else {
-        glBufferSubData(target, (GLintptr)offset, (GLsizeiptr)bytes, data);
-    }
+    glBufferSubData(target, (GLintptr)offset, (GLsizeiptr)bytes, data);
 }
 
 static GDStreamUpload stream_array_bound(GLRenderer* r, unsigned fallbackSlot, size_t bytes,

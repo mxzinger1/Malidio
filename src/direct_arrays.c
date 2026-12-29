@@ -377,9 +377,6 @@ static void native_attributes(unsigned vertices,unsigned instances){
 API(void,glPrimitiveRestartIndex,(GLuint index)){
     if(gd_api_state_change())currentRenderer->state.restartIndex=index;
 }
-API(void,glPrimitiveRestartIndex,(GLuint index)){
-    if(gd_api_state_change())currentRenderer->state.restartIndex=index;
-}
 
 #if defined(GLADIO_HOST_X11_TEST) && !defined(__ANDROID__)
 /* Exercise index remapping even on hosts with a native provoking extension. */

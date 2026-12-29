@@ -402,29 +402,6 @@ API(void, glUseProgramStages, (GLuint pipeline, GLbitfield stages, GLuint progra
     desktopUseProgramStages(pipeline, stages, program);
 }
 
-/* --- GL_ARB_texture_storage / GL_EXT_texture_storage (GLES 3.0/3.1 native) --- */
-extern void desktopTexStorage2D(GLenum, GLsizei, GLenum, GLsizei, GLsizei) __asm__("glTexStorage2D");
-extern void desktopTexStorage3D(GLenum, GLsizei, GLenum, GLsizei, GLsizei, GLsizei) __asm__("glTexStorage3D");
-extern void desktopTexStorage2DMultisample(GLenum, GLsizei, GLenum, GLsizei, GLsizei, GLboolean) __asm__("glTexStorage2DMultisample");
-
-API(void, glTexStorage2D, (GLenum target, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height)) {
-    if (!gd_api_state_change())
-        return;
-    desktopTexStorage2D(target, levels, internalformat, width, height);
-}
-
-API(void, glTexStorage3D, (GLenum target, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth)) {
-    if (!gd_api_state_change())
-        return;
-    desktopTexStorage3D(target, levels, internalformat, width, height, depth);
-}
-
-API(void, glTexStorage2DMultisample, (GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLboolean fixedsamplelocations)) {
-    if (!gd_api_state_change())
-        return;
-    desktopTexStorage2DMultisample(target, samples, internalformat, width, height, fixedsamplelocations);
-}
-
 /* --- GL_ARB_get_program_binary (GLES 3.0 native) --- */
 extern void desktopGetProgramBinary(GLuint, GLsizei, GLsizei*, GLenum*, void*) __asm__("glGetProgramBinary");
 extern void desktopProgramBinary(GLuint, GLenum, const void*, GLsizei) __asm__("glProgramBinary");

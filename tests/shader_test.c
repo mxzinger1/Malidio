@@ -501,7 +501,8 @@ int main(int argc, char** argv) {
     bind_buffer(GL_ARRAY_BUFFER,ab);buffer_data(GL_ARRAY_BUFFER,sizeof(quad),quad,GL_STATIC_DRAW);
     legacy_pointer(2,GL_FLOAT,0,0);
     clear(GL_COLOR_BUFFER_BIT);draw_instanced(0x0007,0,4,1);
-    pixels(10,8,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);assert(pixel[1]>240&&pixel[0]<10);assert(!get_error());
+    fprintf(stderr, "DEBUG2 px=(%u,%u,%u,%u)\n", pixel[0], pixel[1], pixel[2], pixel[3]);
+pixels(10,8,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);assert(pixel[1]>240&&pixel[0]<10);assert(!get_error());
     pixels(2,8,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);assert(pixel[0]>240&&pixel[1]<10);
     /* ftransform uses exactly the same noncommuting P*MV and conventional input. */
     const char* transformed_vertex="#version 120\nvoid main(){gl_Position=ftransform ();}\n";

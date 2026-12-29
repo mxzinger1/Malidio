@@ -170,7 +170,7 @@ API(void, glLineWidth, (GLfloat width)) {
     }
 }
 API(void, glPixelStorei, (GLenum pname, GLint param)) {
-    if (!state_change()) return;
+    if (!ready()) return;
     if (pname==0x806c || pname==0x806b) {
         if(param<0){gd_api_error(GL_INVALID_VALUE);return;}
         if(pname==0x806c)currentRenderer->packImageHeight=param;
@@ -178,6 +178,7 @@ API(void, glPixelStorei, (GLenum pname, GLint param)) {
         return;
     }
     if (pname==GL_UNPACK_SWAP_BYTES) {currentRenderer->unpackSwapBytes=param!=0;return;}
+    if (!state_change()) return;
     glPixelStorei(pname,param);
 }
 API(void, glFinish, (void)) { GD_STARTUP_WATCH();

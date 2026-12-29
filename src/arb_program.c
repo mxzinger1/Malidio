@@ -598,14 +598,14 @@ static void iterateASMCodeLines(ArrayMap* instructionMap, ASMSource* asmSource, 
                     case INST_SCS:
                         ArrayBuffer_putString(shaderCode, "%s = vec4(cos(%s.x), sin(%s.x), 0.0, 0.0);\n", dst, src[0], src[0]);
                         break;
-                    case INST_SGE:
-                        ArrayBuffer_putString(shaderCode, "%s = vec4(greaterThanEqual(%s, %s))%s;\n", dst, src[0], src[0], dstMask);
+                                        case INST_SGE:
+                        ArrayBuffer_putString(shaderCode, "%s = vec4(greaterThanEqual(%s, %s))%s;\n", dst, src[0], src[1], dstMask);
                         break;
                     case INST_SIN:
                         APPEND_SCALAR_OP("sin");
                         break;
                     case INST_SLT:
-                        ArrayBuffer_putString(shaderCode, "%s = vec4(lessThan(%s, %s))%s;\n", dst, src[0], src[0], dstMask);
+                        ArrayBuffer_putString(shaderCode, "%s = vec4(lessThan(%s, %s))%s;\n", dst, src[0], src[1], dstMask);
                         break;
                     case INST_SUB:
                         APPEND_ARITH_OP('-');

@@ -322,6 +322,7 @@ API(void, glGetQueryObjecti64vARB, (GLuint id, GLenum pname, GLint64* params)) {
 API(void, glGetQueryObjectui64vARB, (GLuint id, GLenum pname, GLuint64* params)) {
     api_glGetQueryObjectui64v(id, pname, params);
 }
+
 /* --- ARB_separate_shader_objects (OpenGL 4.1 -> GLES 3.1 native) --- */
 extern void desktopProgramUniform1iv(GLuint, GLint, GLsizei, const GLint*) __asm__("glProgramUniform1iv");
 extern void desktopProgramUniform1fv(GLuint, GLint, GLsizei, const GLfloat*) __asm__("glProgramUniform1fv");
@@ -330,6 +331,10 @@ extern void desktopProgramUniform3fv(GLuint, GLint, GLsizei, const GLfloat*) __a
 extern void desktopProgramUniform4fv(GLuint, GLint, GLsizei, const GLfloat*) __asm__("glProgramUniform4fv");
 extern void desktopProgramUniformMatrix3fv(GLuint, GLint, GLsizei, GLboolean, const GLfloat*) __asm__("glProgramUniformMatrix3fv");
 extern void desktopProgramUniformMatrix4fv(GLuint, GLint, GLsizei, GLboolean, const GLfloat*) __asm__("glProgramUniformMatrix4fv");
+extern void desktopGenProgramPipelines(GLsizei, GLuint*) __asm__("glGenProgramPipelines");
+extern void desktopDeleteProgramPipelines(GLsizei, const GLuint*) __asm__("glDeleteProgramPipelines");
+extern void desktopBindProgramPipeline(GLuint) __asm__("glBindProgramPipeline");
+extern void desktopUseProgramStages(GLuint, GLbitfield, GLuint) __asm__("glUseProgramStages");
 
 API(void, glProgramUniform1iv, (GLuint program, GLint location, GLsizei count, const GLint* value)) {
     if (!gd_api_state_change())
@@ -371,6 +376,92 @@ API(void, glProgramUniformMatrix4fv, (GLuint program, GLint location, GLsizei co
     if (!gd_api_state_change())
         return;
     desktopProgramUniformMatrix4fv(program, location, count, transpose, value);
+}
+
+API(void, glGenProgramPipelines, (GLsizei n, GLuint* pipelines)) {
+    if (!gd_api_state_change())
+        return;
+    desktopGenProgramPipelines(n, pipelines);
+}
+
+API(void, glDeleteProgramPipelines, (GLsizei n, const GLuint* pipelines)) {
+    if (!gd_api_state_change())
+        return;
+    desktopDeleteProgramPipelines(n, pipelines);
+}
+
+API(void, glBindProgramPipeline, (GLuint pipeline)) {
+    if (!gd_api_state_change())
+        return;
+    desktopBindProgramPipeline(pipeline);
+}
+
+API(void, glUseProgramStages, (GLuint pipeline, GLbitfield stages, GLuint program)) {
+    if (!gd_api_state_change())
+        return;
+    desktopUseProgramStages(pipeline, stages, program);
+}
+
+/* --- GL_ARB_texture_storage / GL_EXT_texture_storage (GLES 3.0/3.1 native) --- */
+extern void desktopTexStorage2D(GLenum, GLsizei, GLenum, GLsizei, GLsizei) __asm__("glTexStorage2D");
+extern void desktopTexStorage3D(GLenum, GLsizei, GLenum, GLsizei, GLsizei, GLsizei) __asm__("glTexStorage3D");
+extern void desktopTexStorage2DMultisample(GLenum, GLsizei, GLenum, GLsizei, GLsizei, GLboolean) __asm__("glTexStorage2DMultisample");
+
+API(void, glTexStorage2D, (GLenum target, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height)) {
+    if (!gd_api_state_change())
+        return;
+    desktopTexStorage2D(target, levels, internalformat, width, height);
+}
+
+API(void, glTexStorage3D, (GLenum target, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth)) {
+    if (!gd_api_state_change())
+        return;
+    desktopTexStorage3D(target, levels, internalformat, width, height, depth);
+}
+
+API(void, glTexStorage2DMultisample, (GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLboolean fixedsamplelocations)) {
+    if (!gd_api_state_change())
+        return;
+    desktopTexStorage2DMultisample(target, samples, internalformat, width, height, fixedsamplelocations);
+}
+
+/* --- GL_ARB_get_program_binary (GLES 3.0 native) --- */
+extern void desktopGetProgramBinary(GLuint, GLsizei, GLsizei*, GLenum*, void*) __asm__("glGetProgramBinary");
+extern void desktopProgramBinary(GLuint, GLenum, const void*, GLsizei) __asm__("glProgramBinary");
+extern void desktopProgramParameteri(GLuint, GLenum, GLint) __asm__("glProgramParameteri");
+
+API(void, glGetProgramBinary, (GLuint program, GLsizei bufSize, GLsizei* length, GLenum* binaryFormat, void* binary)) {
+    if (!gd_api_state_change())
+        return;
+    desktopGetProgramBinary(program, bufSize, length, binaryFormat, binary);
+}
+
+API(void, glProgramBinary, (GLuint program, GLenum binaryFormat, const void* binary, GLsizei length)) {
+    if (!gd_api_state_change())
+        return;
+    desktopProgramBinary(program, binaryFormat, binary, length);
+}
+
+API(void, glProgramParameteri, (GLuint program, GLenum pname, GLint value)) {
+    if (!gd_api_state_change())
+        return;
+    desktopProgramParameteri(program, pname, value);
+}
+
+/* --- GL_ARB_invalidate_subdata (GLES 3.0 native) --- */
+extern void desktopInvalidateFramebuffer(GLenum, GLsizei, const GLenum*) __asm__("glInvalidateFramebuffer");
+extern void desktopInvalidateSubFramebuffer(GLenum, GLsizei, const GLenum*, GLint, GLint, GLsizei, GLsizei) __asm__("glInvalidateSubFramebuffer");
+
+API(void, glInvalidateFramebuffer, (GLenum target, GLsizei numAttachments, const GLenum* attachments)) {
+    if (!gd_api_state_change())
+        return;
+    desktopInvalidateFramebuffer(target, numAttachments, attachments);
+}
+
+API(void, glInvalidateSubFramebuffer, (GLenum target, GLsizei numAttachments, const GLenum* attachments, GLint x, GLint y, GLsizei width, GLsizei height)) {
+    if (!gd_api_state_change())
+        return;
+    desktopInvalidateSubFramebuffer(target, numAttachments, attachments, x, y, width, height);
 }
 
 /* The ARB entry point shares the desktop read-clamp implementation. */

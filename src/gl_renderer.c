@@ -1370,7 +1370,11 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
         glDrawArrays(mode, 0, count);
     else if (type) {
         if (ebo) {
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo->id);
+            static GLuint lastLegacyEbo = 0;
+            if (lastLegacyEbo != ebo->id) {
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo->id);
+                lastLegacyEbo = ebo->id;
+            }
         } else if (combineIndices) {
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, vertexBuffer);
             indices = (const void *)(uintptr_t)combinedIndexOffset;

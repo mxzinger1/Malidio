@@ -919,7 +919,6 @@ void ShaderMaterial_updateUniforms(ShaderMaterial* material, GLRenderer* rendere
                 glUniform1f(material->location.texEnv[i][6], renderer->state.texEnv[i].lodBias);
             }
         }
-    }
 
     if (options->alphaTest) {
         GLfloat alpha[]={renderer->state.alphaTest.enabled ? renderer->state.alphaTest.func : GL_ALWAYS,renderer->state.alphaTest.ref};

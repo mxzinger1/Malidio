@@ -1,6 +1,7 @@
 #include "direct_api.h"
 #include <limits.h>
 #include <stdbool.h>
+#include <stdio.h>
 
 static GLfloat *transpose_matrix(GLsizei count, unsigned columns, unsigned rows,
                                  const GLfloat *input, GLfloat *stackBuf,
@@ -33,6 +34,7 @@ static GLfloat *transpose_matrix(GLsizei count, unsigned columns, unsigned rows,
 
 #define DEFINE_UNIFORM_MATRIX_FV(NAME, REAL_NAME, COLS, ROWS) \
 API(void, NAME, (GLint location, GLsizei count, GLboolean transpose, const GLfloat *values)) { \
+    if (transpose && values) fprintf(stderr, "MAT %s v3=%.1f\n", #NAME, values[3]); \
     if (!gd_api_state_change()) \
         return; \
     if (count < 0) { \

@@ -459,6 +459,8 @@ int main(int argc, char** argv) {
     clear(GL_COLOR_BUFFER_BIT);draw_instanced(GL_TRIANGLES,0,3,1);
     pixels(8,6,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
     fprintf(stderr, "DEBUG px=(%u,%u,%u,%u)\n", pixel[0], pixel[1], pixel[2], pixel[3]);
+        LOAD(PFNGLGETERRORPROC,dbg_err,"glGetError");
+    fprintf(stderr, "DEBUG px=(%u,%u,%u,%u) err=0x%x\n", pixel[0], pixel[1], pixel[2], pixel[3], dbg_err());
     assert(pixel[0]>240&&pixel[1]<10);
     uniform_matrix(matrix_location,1,GL_TRUE,identity);draw_instanced(GL_TRIANGLES,0,3,1);
     pixels(8,6,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);assert(pixel[1]>240&&pixel[0]<10);

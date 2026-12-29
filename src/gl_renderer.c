@@ -2917,11 +2917,13 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
 /* Keep GLES dispatch entry points generated for compatibility */
 __attribute__((used))
 static void gd_keep_matrix_entrypoints(void) {
-    (void)glUniformMatrix2fv;
-    (void)glUniformMatrix2x3fv;
-    (void)glUniformMatrix2x4fv;
-    (void)glUniformMatrix3x2fv;
-    (void)glUniformMatrix3x4fv;
-    (void)glUniformMatrix4x2fv;
-    (void)glUniformMatrix4x3fv;
+    if (0) {
+        glUniformMatrix2fv(0, 0, GL_FALSE, NULL);
+        glUniformMatrix2x3fv(0, 0, GL_FALSE, NULL);
+        glUniformMatrix2x4fv(0, 0, GL_FALSE, NULL);
+        glUniformMatrix3x2fv(0, 0, GL_FALSE, NULL);
+        glUniformMatrix3x4fv(0, 0, GL_FALSE, NULL);
+        glUniformMatrix4x2fv(0, 0, GL_FALSE, NULL);
+        glUniformMatrix4x3fv(0, 0, GL_FALSE, NULL);
+    }
 }

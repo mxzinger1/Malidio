@@ -164,28 +164,30 @@ void GLRenderer_initOnEGLContext(GLRenderer* renderer) {
 }
 
 /* Private streams are append-only until orphaned. Never overwrite GPU ranges. */
+#define MALI_STREAM_RING_BYTES (2u * 1024u * 1024u)
+
 static size_t reserve_stream(GLRenderer *r, GLenum target, unsigned slot, size_t bytes) {
     glBindBuffer(target, r->bufferIds[slot]);
-    size_t offset = (r->streamOffset[slot] + 15u) & ~(size_t)15u, capacity = r->streamCapacity[slot];
-    if (r->streamDisabled || bytes > 4u * 1024u * 1024u) {
+    size_t offset = (r->streamOffset[slot] + 15u) & ~(size_t)15u;
+    size_t capacity = r->streamCapacity[slot];
+
+    if (bytes > MALI_STREAM_RING_BYTES) {
         glBufferData(target, bytes, NULL, GL_STREAM_DRAW);
         r->streamCapacity[slot] = r->streamOffset[slot] = 0;
-        if (r->profile.enabled)
-            ++r->profile.orphans;
+        if (r->profile.enabled) ++r->profile.orphans;
         return 0;
     }
-    if (bytes > capacity || offset > capacity || bytes > capacity - offset) {
-        if (capacity < bytes) {
-            capacity = 64u * 1024u;
-            while (capacity < bytes)
-                capacity *= 2;
+
+    if (capacity < bytes || offset > capacity || bytes > capacity - offset) {
+        if (capacity < MALI_STREAM_RING_BYTES) {
+            capacity = MALI_STREAM_RING_BYTES;
         }
         glBufferData(target, capacity, NULL, GL_STREAM_DRAW);
-        if (r->profile.enabled)
-            ++r->profile.orphans;
+        if (r->profile.enabled) ++r->profile.orphans;
         r->streamCapacity[slot] = capacity;
         offset = 0;
     }
+
     r->streamOffset[slot] = offset + bytes;
     return offset;
 }
@@ -338,6 +340,18 @@ void GLRenderer_destroyPersistentStreams(GLRenderer* r) {
     }
 }
 
+static void upload_ring_data(GLRenderer* r, GLenum target, size_t offset, size_t bytes, const void* data) {
+    if (!bytes || !data) return;
+    void* dst = glMapBufferRange(target, (GLintptr)offset, (GLsizeiptr)bytes,
+                                 GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
+    if (dst) {
+        memcpy(dst, data, bytes);
+        glUnmapBuffer(target);
+    } else {
+        glBufferSubData(target, (GLintptr)offset, (GLsizeiptr)bytes, data);
+    }
+}
+
 static GDStreamUpload stream_array_bound(GLRenderer* r, unsigned fallbackSlot, size_t bytes,
                                          const void* data, GLuint* boundArray) {
     uint64_t start = gd_profile_start(&r->profile);
@@ -346,17 +360,8 @@ static GDStreamUpload stream_array_bound(GLRenderer* r, unsigned fallbackSlot, s
         gd_profile_end(&r->profile, GD_STREAM, start, bytes);
         return upload;
     }
-    size_t offset;
-    if (r->streamDisabled) {
-        glBindBuffer(GL_ARRAY_BUFFER, r->bufferIds[fallbackSlot]);
-        glBufferData(GL_ARRAY_BUFFER, bytes, data, GL_STREAM_DRAW);
-        r->streamCapacity[fallbackSlot] = r->streamOffset[fallbackSlot] = 0;
-        if (r->profile.enabled) ++r->profile.orphans;
-        offset = 0;
-    } else {
-        offset = reserve_stream(r, GL_ARRAY_BUFFER, fallbackSlot, bytes);
-        glBufferSubData(GL_ARRAY_BUFFER, offset, bytes, data);
-    }
+    size_t offset = reserve_stream(r, GL_ARRAY_BUFFER, fallbackSlot, bytes);
+    upload_ring_data(r, GL_ARRAY_BUFFER, offset, bytes, data);
     if (boundArray) *boundArray = r->bufferIds[fallbackSlot];
     gd_profile_end(&r->profile, GD_STREAM, start, bytes);
     return (GDStreamUpload){r->bufferIds[fallbackSlot], offset};
@@ -369,19 +374,8 @@ GDStreamUpload GLRenderer_stream(GLRenderer *r, GLenum target, unsigned slot, si
         gd_profile_end(&r->profile, GD_STREAM, start, bytes);
         return upload;
     }
-    size_t offset;
-    if(r->streamDisabled){
-        /* One allocation with its payload avoids updating storage already in use.
-           Adreno can stall even for disjoint glBufferSubData ranges. */
-        glBindBuffer(target,r->bufferIds[slot]);
-        glBufferData(target,bytes,data,GL_STREAM_DRAW);
-        r->streamCapacity[slot]=r->streamOffset[slot]=0;
-        if(r->profile.enabled)++r->profile.orphans;
-        offset=0;
-    }else{
-        offset=reserve_stream(r,target,slot,bytes);
-        glBufferSubData(target,offset,bytes,data);
-    }
+    size_t offset = reserve_stream(r, target, slot, bytes);
+    upload_ring_data(r, target, offset, bytes, data);
     gd_profile_end(&r->profile, GD_STREAM, start, bytes);
     return (GDStreamUpload){r->bufferIds[slot], offset};
 }

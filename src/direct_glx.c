@@ -517,6 +517,19 @@ static void profile_swap_stage(GDDrawable* p, uint64_t stages[SWAP_STAGES],
                                enum GDSwapStage stage, uint64_t start) {
     if(p->profile)stages[stage]+=profile_time()-start;
 }
+static void tbdr_invalidate_before_present(void) {
+    /* On TBDR (Mali-G52), discard depth & stencil before SwapBuffers/present
+     * so the GPU does not flush transient depth/stencil tiles back to RAM. */
+    GLuint drawFb = currentRenderer->clientState.framebuffer[indexOfGLTarget(GL_DRAW_FRAMEBUFFER)];
+    if (drawFb == 0 || drawFb == currentRenderer->displayBuffer) {
+        static const GLenum defaultDiscard[2] = { GL_DEPTH, GL_STENCIL };
+        glInvalidateFramebuffer(GL_FRAMEBUFFER, 2, defaultDiscard);
+    } else {
+        static const GLenum fboDiscard[2] = { GL_DEPTH_ATTACHMENT, GL_STENCIL_ATTACHMENT };
+        glInvalidateFramebuffer(GL_DRAW_FRAMEBUFFER, 2, fboDiscard);
+    }
+}
+
 static int swap_buffers(Display* dpy, GLXDrawable id, bool finish, bool front) {
     pthread_mutex_lock(&mutex);
     int submitted = 0;
@@ -535,6 +548,10 @@ static int swap_buffers(Display* dpy, GLXDrawable id, bool finish, bool front) {
             glFlush();
         goto out;
     }
+            
+    /* Discard finished depth/stencil tiles before presenting */
+    tbdr_invalidate_before_present();
+
     profile_swap_stage(p,stages,SWAP_PENDING,stage_start);
     stage_start=p->profile?profile_time():0;
     while (events(p, 0) > 0) {
@@ -542,7 +559,7 @@ static int swap_buffers(Display* dpy, GLXDrawable id, bool finish, bool front) {
     if (p->dx) {
         while (dx_drain(p, 0) > 0) {
         }
-                if (p->dxNeedsReset) {
+        if (p->dxNeedsReset) {
             if (p->active) {
                 gd_context_bind(c->backend, p->render, p->render);
                 p->active = NULL;
@@ -571,6 +588,7 @@ static int swap_buffers(Display* dpy, GLXDrawable id, bool finish, bool front) {
     if (!frame)
         goto out;
     if (!gd_context_prepare_present(frame->target)) {
+
         println("gladio: AHB presentation preparation failed");
         goto out;
     }

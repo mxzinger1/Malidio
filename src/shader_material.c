@@ -881,24 +881,30 @@ void ShaderMaterial_updateUniforms(ShaderMaterial* material, GLRenderer* rendere
                 glUniformMatrix4fv(material->location.textureMatrix,1,GL_FALSE,tex);
         }
 
-        for (int i = 0; i < MAX_TEXTURES; i++) {
-            if (material->location.texture[i] != -1) {
-                GLTexture* texture = renderer->clientState.texture[i][indexOfGLTarget((options->cubeMask&(1u<<i))?GL_TEXTURE_CUBE_MAP:GL_TEXTURE_2D)];
-                struct { TexEnv env; uint32_t enabled, alpha; } snapshot;
-                memset(&snapshot,0,sizeof(snapshot));
-                memcpy(&snapshot.env,&renderer->state.texEnv[i],sizeof(TexEnv));
-                snapshot.enabled=renderer->state.enabledTextures[i];
-                snapshot.alpha=texture&&texture->originFormat==GL_ALPHA;
-                if(!fixed_uniform_changed(material,3+i,&snapshot,sizeof(snapshot),cache))continue;
-                glUniform1i(material->location.texture[i], i);
-                if (snapshot.alpha) {
-                    glUniform1i(material->location.texEnv[i][0], renderer->state.enabledTextures[i] ? GL_COMBINE : 0);
-                    glUniform2i(material->location.texEnv[i][2], GL_REPLACE, renderer->state.texEnv[i].mode);
-                    glUniform4i(material->location.texEnv[i][4], GL_PREVIOUS, GL_PREVIOUS, GL_TEXTURE, GL_PREVIOUS);
-                    glUniform4i(material->location.texEnv[i][5], GL_SRC_COLOR, GL_SRC_COLOR, GL_SRC_ALPHA, GL_SRC_ALPHA);
-                    glUniform2i(material->location.texEnv[i][7], GL_CONSTANT, GL_CONSTANT);
-                    glUniform2i(material->location.texEnv[i][8], GL_SRC_ALPHA, GL_SRC_ALPHA);
-                }
+                for (int i = 0; i < MAX_TEXTURES; i++) {
+            if (material->location.texture[i] == -1) continue;
+            if (!renderer->state.enabledTextures[i]) {
+                uint32_t zero = 0;
+                if (!fixed_uniform_changed(material, 3 + i, &zero, sizeof(zero), cache)) continue;
+                glUniform1i(material->location.texEnv[i][0], 0);
+                continue;
+            }
+            GLTexture* texture = renderer->clientState.texture[i][indexOfGLTarget((options->cubeMask&(1u<<i))?GL_TEXTURE_CUBE_MAP:GL_TEXTURE_2D)];
+            struct { TexEnv env; uint32_t enabled, alpha; } snapshot;
+            memset(&snapshot,0,sizeof(snapshot));
+            memcpy(&snapshot.env,&renderer->state.texEnv[i],sizeof(TexEnv));
+            snapshot.enabled=renderer->state.enabledTextures[i];
+            snapshot.alpha=texture&&texture->originFormat==GL_ALPHA;
+            if(!fixed_uniform_changed(material,3+i,&snapshot,sizeof(snapshot),cache))continue;
+            glUniform1i(material->location.texture[i], i);
+            if (snapshot.alpha) {
+                glUniform1i(material->location.texEnv[i][0], renderer->state.enabledTextures[i] ? GL_COMBINE : 0);
+                glUniform2i(material->location.texEnv[i][2], GL_REPLACE, renderer->state.texEnv[i].mode);
+                glUniform4i(material->location.texEnv[i][4], GL_PREVIOUS, GL_PREVIOUS, GL_TEXTURE, GL_PREVIOUS);
+                glUniform4i(material->location.texEnv[i][5], GL_SRC_COLOR, GL_SRC_COLOR, GL_SRC_ALPHA, GL_SRC_ALPHA);
+                glUniform2i(material->location.texEnv[i][7], GL_CONSTANT, GL_CONSTANT);
+                glUniform2i(material->location.texEnv[i][8], GL_SRC_ALPHA, GL_SRC_ALPHA);
+            }
                 else {
                     glUniform1i(material->location.texEnv[i][0], renderer->state.enabledTextures[i] ? renderer->state.texEnv[i].mode : 0);
                     glUniform2iv(material->location.texEnv[i][2], 1, renderer->state.texEnv[i].combineRGBA);

@@ -87,7 +87,7 @@ int main(void) {
     memset(data,99,sizeof(data));
     assert(!GLRenderer_stream(&r,GL_ARRAY_BUFFER,1,sizeof(data),data).offset);
     assert(r.bufferIds[1]==7&&writes==1&&fences==GD_STREAM_PAGES&&waits==1&&memory[0]==1);
-    assert(!GLRenderer_stream(&r,GL_ARRAY_BUFFER,1,31,data).offset);
+    assert(GLRenderer_stream(&r,GL_ARRAY_BUFFER,1,31,data).buffer==7);
     assert(writes==2&&fences==GD_STREAM_PAGES&&memory[0]==1);
     ready=true;
     assert(!GLRenderer_stream(&r,GL_ARRAY_BUFFER,1,31,data).offset);

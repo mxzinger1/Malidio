@@ -542,7 +542,12 @@ static int swap_buffers(Display* dpy, GLXDrawable id, bool finish, bool front) {
     if (p->dx) {
         while (dx_drain(p, 0) > 0) {
         }
-        if (p->dxNeedsReset) {
+                if (p->dxNeedsReset) {
+            if (p->active) {
+                gd_context_bind(c->backend, p->render, p->render);
+                p->active = NULL;
+                p->directOwner = 0;
+            }
             dx_teardown(p);
             dx_ensure_swapchain(p);
         }

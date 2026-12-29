@@ -31,7 +31,7 @@ static GLfloat *transpose_matrix(GLsizei count, unsigned columns, unsigned rows,
     return output;
 }
 
-#define DEFINE_UNIFORM_MATRIX_FV(NAME, COLS, ROWS) \
+#define DEFINE_UNIFORM_MATRIX_FV(NAME, REAL_NAME, COLS, ROWS) \
 API(void, NAME, (GLint location, GLsizei count, GLboolean transpose, const GLfloat *values)) { \
     if (!gd_api_state_change()) \
         return; \
@@ -40,27 +40,37 @@ API(void, NAME, (GLint location, GLsizei count, GLboolean transpose, const GLflo
         return; \
     } \
     if (!transpose || !count || location < 0) { \
-        NAME(location, count, GL_FALSE, values); \
+        REAL_NAME(location, count, GL_FALSE, values); \
         return; \
     } \
     GLfloat stackBuf[64]; \
     bool usedHeap = false; \
     GLfloat *data = transpose_matrix(count, COLS, ROWS, values, stackBuf, 64, &usedHeap); \
     if (data) { \
-        NAME(location, count, GL_FALSE, data); \
+        REAL_NAME(location, count, GL_FALSE, data); \
         if (usedHeap) \
             free(data); \
     } \
 }
 
-DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix2fv,   2, 2)
-DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix3fv,   3, 3)
-DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix4fv,   4, 4)
-DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix2x3fv, 2, 3)
-DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix3x2fv, 3, 2)
-DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix2x4fv, 2, 4)
-DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix4x2fv, 4, 2)
-DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix3x4fv, 3, 4)
-DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix4x3fv, 4, 3)
+#undef glUniformMatrix2fv
+#undef glUniformMatrix3fv
+#undef glUniformMatrix4fv
+#undef glUniformMatrix2x3fv
+#undef glUniformMatrix3x2fv
+#undef glUniformMatrix2x4fv
+#undef glUniformMatrix4x2fv
+#undef glUniformMatrix3x4fv
+#undef glUniformMatrix4x3fv
+
+DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix2fv,   gd_glUniformMatrix2fv,   2, 2)
+DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix3fv,   gd_glUniformMatrix3fv,   3, 3)
+DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix4fv,   gd_glUniformMatrix4fv,   4, 4)
+DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix2x3fv, gd_glUniformMatrix2x3fv, 2, 3)
+DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix3x2fv, gd_glUniformMatrix3x2fv, 3, 2)
+DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix2x4fv, gd_glUniformMatrix2x4fv, 2, 4)
+DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix4x2fv, gd_glUniformMatrix4x2fv, 4, 2)
+DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix3x4fv, gd_glUniformMatrix3x4fv, 3, 4)
+DEFINE_UNIFORM_MATRIX_FV(glUniformMatrix4x3fv, gd_glUniformMatrix4x3fv, 4, 3)
 
 #undef DEFINE_UNIFORM_MATRIX_FV

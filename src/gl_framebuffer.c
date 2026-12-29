@@ -56,16 +56,62 @@ static void recreateFramebuffer(GLenum target, GLFramebuffer* framebuffer) {
     if (numDrawBufs > 0) glDrawBuffers(numDrawBufs, drawBufs);
 }
 
+/* TBDR optimization: hint Mali-G52 to discard depth/stencil on the previous FBO
+ * so it skips flushing transient buffers back to main RAM. */
+static void tbdrInvalidatePreviousFBO(GLenum target, GLuint prevId) {
+    if (prevId == 0 || prevId == currentRenderer->displayBuffer) {
+        static const GLenum defaultDiscard[2] = { GL_DEPTH, GL_STENCIL };
+        glInvalidateFramebuffer(target, 2, defaultDiscard);
+    } else {
+        GLFramebuffer* prev = SparseArray_get(currentRenderer->clientState.framebuffers, prevId);
+        if (!prev) return;
+        GLenum attachments[2];
+        GLsizei count = 0;
+        if (prev->depthAttachment.type != 0) attachments[count++] = GL_DEPTH_ATTACHMENT;
+        if (prev->stencilAttachment.type != 0) attachments[count++] = GL_STENCIL_ATTACHMENT;
+        if (count > 0) {
+            glInvalidateFramebuffer(target, count, attachments);
+        }
+    }
+}
+
 void GLFramebuffer_bind(GLenum target, GLuint id) {
     GLX_CONTEXT_LOCK();
     if (id == 0) id = currentRenderer->displayBuffer;
+
+    int targetIdx = indexOfGLTarget(target);
+    GLuint prevId = currentRenderer->clientState.framebuffer[targetIdx];
+
+    /* Skip redundant binds when the same FBO is already active on this target. */
+    if (target == GL_FRAMEBUFFER) {
+        bool allMatch = true;
+        for (int i = 0; i < MAX_FRAMEBUFFER_TARGETS; i++) {
+            if (currentRenderer->clientState.framebuffer[i] != id) {
+                allMatch = false;
+                break;
+            }
+        }
+        if (allMatch) {
+            GLX_CONTEXT_UNLOCK();
+            return;
+        }
+    } else if (prevId == id) {
+        GLX_CONTEXT_UNLOCK();
+        return;
+    }
+
+    /* Discard transient depth/stencil on the FBO we are leaving (draw targets only). */
+    if (target != GL_READ_FRAMEBUFFER) {
+        tbdrInvalidatePreviousFBO(target, prevId);
+    }
+
     GLFramebuffer* framebuffer = SparseArray_get(currentRenderer->clientState.framebuffers, id);
     if (!framebuffer) framebuffer = createNamedFramebuffer(id);
 
     if (target == GL_FRAMEBUFFER) {
         ARRAYS_FILL(currentRenderer->clientState.framebuffer, MAX_FRAMEBUFFER_TARGETS, id);
     }
-    else currentRenderer->clientState.framebuffer[indexOfGLTarget(target)] = id;
+    else currentRenderer->clientState.framebuffer[targetIdx] = id;
 
     if (currentRenderer->contextId != framebuffer->ownerId) {
         recreateFramebuffer(target, framebuffer);

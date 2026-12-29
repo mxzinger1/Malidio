@@ -1297,7 +1297,7 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
         if (stale & 1)
             glDisableVertexAttribArray(i);
     r->legacyFastEnabled = enabled;
- if (false && quads && (!type || compact) && r->batchSmallUploads && r->streamDisabled &&
+ if (quads && (!type || compact) && r->batchSmallUploads && r->streamDisabled &&
      (client || first == 0) && bind_quad_indices(r, (unsigned)count)) {
         glDrawElements(GL_TRIANGLES, count / 4 * 6, GL_UNSIGNED_INT, (const void *)0);
     } else if (expandIndices) {

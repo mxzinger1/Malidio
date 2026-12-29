@@ -10,13 +10,16 @@ GLBuffer* GLBuffer_getBound(GLenum target) {
 void GLBuffer_bind(GLenum target, GLuint id) {
     GLClientState* clientState = &currentRenderer->clientState;
     uint8_t idx = indexOfGLTarget(target);
+    GLBuffer* prev = clientState->vao->buffer[idx];
     if (id == 0) {
+        if (!prev) return;
         GLX_CONTEXT_LOCK();
         clientState->vao->buffer[idx] = NULL;
         GLX_CONTEXT_UNLOCK();
         glBindBuffer(target, 0);
         return;
     }
+    if (prev && prev->id == id) return;
     GLX_CONTEXT_LOCK();
     GLBuffer* buffer = SparseArray_get(clientState->buffers, id);
     if (!buffer) {

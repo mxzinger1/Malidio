@@ -452,11 +452,14 @@ int main(int argc, char** argv) {
     clear_color(1,0,0,1);clear(GL_COLOR_BUFFER_BIT);draw_instanced(GL_TRIANGLES,0,3,1);
     pixels(8,6,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
     assert(pixel[1]>240&&pixel[0]<10&&pixel[2]<10);
+        pixels(8,6,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+    assert(pixel[1]>240&&pixel[0]<10&&pixel[2]<10);
     const GLfloat row_translation[]={1,0,0,4,0,1,0,0,0,0,1,0,0,0,0,1};
     uniform_matrix(matrix_location,1,GL_TRUE,row_translation);
     clear(GL_COLOR_BUFFER_BIT);draw_instanced(GL_TRIANGLES,0,3,1);
+    pixels(8,6,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
     fprintf(stderr, "DEBUG px=(%u,%u,%u,%u)\n", pixel[0], pixel[1], pixel[2], pixel[3]);
-    pixels(8,6,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);assert(pixel[0]>240&&pixel[1]<10);
+    assert(pixel[0]>240&&pixel[1]<10);
     uniform_matrix(matrix_location,1,GL_TRUE,identity);draw_instanced(GL_TRIANGLES,0,3,1);
     pixels(8,6,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);assert(pixel[1]>240&&pixel[0]<10);
     LOAD(PFNGLENABLEPROC,enable_restart,"glEnable");

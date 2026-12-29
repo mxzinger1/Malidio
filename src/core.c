@@ -15,6 +15,7 @@ static const char* extensions[] = {"GL_ARB_multitexture",
                                    "GL_ARB_vertex_shader",
                                    "GL_ARB_fragment_shader",
                                    "GL_ARB_shading_language_100",
+                                   "GL_ARB_separate_shader_objects",
                                    "GL_ARB_texture_non_power_of_two",
                                    "GL_ARB_texture_rg",
                                    "GL_EXT_texture_rg",
@@ -71,7 +72,28 @@ static const char* extensions[] = {"GL_ARB_multitexture",
                                    "GL_KHR_debug",
                                    "GL_ARB_occlusion_query",
                                    "GL_ARB_occlusion_query2",
-                                   "GL_ARB_ES2_compatibility"};
+                                   "GL_ARB_ES2_compatibility",
+                                   /* --- Mali-G52 safe GL 3.x / 4.x extensions --- */
+                                   "GL_ARB_ES3_compatibility",
+                                   "GL_ARB_explicit_attrib_location",
+                                   "GL_ARB_explicit_uniform_location",
+                                   "GL_ARB_get_program_binary",
+                                   "GL_ARB_half_float_pixel",
+                                   "GL_ARB_half_float_vertex",
+                                   "GL_ARB_invalidate_subdata",
+                                   "GL_ARB_pixel_buffer_object",
+                                   "GL_ARB_provoking_vertex",
+                                   "GL_ARB_shading_language_420pack",
+                                   "GL_ARB_shading_language_packing",
+                                   "GL_ARB_texture_storage",
+                                   "GL_ARB_texture_storage_multisample",
+                                   "GL_ARB_vertex_type_2_10_10_10_rev",
+                                   "GL_EXT_texture_integer",
+                                   "GL_EXT_texture_sRGB",
+                                   "GL_EXT_texture_sRGB_decode",
+                                   "GL_EXT_texture_snorm",
+                                   "GL_EXT_texture_storage",
+                                   "GL_EXT_unpack_subimage"};
 typedef struct {
     const char* name;
     unsigned bit;
@@ -138,7 +160,7 @@ static void write_extensions(char* out, unsigned count, unsigned mask) {
     }
     *out = '\0';
 }
-static char base_string[4096];
+static char base_string[8192];
 static pthread_once_t base_once = PTHREAD_ONCE_INIT;
 static void make_base_string(void) { write_extensions(base_string, ARRAY_SIZE(extensions), 0); }
 

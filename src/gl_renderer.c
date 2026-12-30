@@ -145,7 +145,8 @@ void GLRenderer_initOnEGLContext(GLRenderer* renderer) {
     renderer->textureUnitCount=MIN(renderer->textureUnitCount,MAX_TEXTURE_BINDINGS);
     glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS,&renderer->fragmentTextureUnits);
     const char* profile=getenv("GLADIO_PROFILE");
-    renderer->profile.enabled=profile&&!strcmp(profile,"1");
+    renderer->profile.enabled=!profile||strcmp(profile,"0")!=0;
+    if(renderer->profile.enabled)println("GladioDiag profile on for the first 10 seconds");
     if (renderer->profile.enabled) {
         const char* upload = "append";
         if (renderer->streamDisabled)
@@ -440,7 +441,13 @@ void GLRenderer_profileReport(GLRenderer *r) {
         println("GladioDSA named_ops=%llu binding_restores=%llu reused_selections=%llu",
                 (unsigned long long)p->dsaOps,(unsigned long long)p->dsaRestores,(unsigned long long)p->dsaReused);
     memset(p, 0, sizeof(*p));
-    p->enabled = true;
+    static unsigned reportCount;
+    if (getenv("GLADIO_PROFILE") || ++reportCount < 5) {
+        p->enabled = true;
+    } else {
+        p->enabled = false;
+        println("GladioDiag profile off");
+    }
 }
 
 static void bindVertexBuffer(GLRenderer* renderer, GLuint bufferId, GLint location, int itemSize, int size, const void* data, GLuint* boundArray) {

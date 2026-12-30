@@ -344,7 +344,7 @@ static GDDrawable* window(GDDisplay* d,GLXDrawable id){
     if(d->dpy&&xsync)xsync(d->dpy,0);
     p=calloc(1,sizeof(*p));if(!p)return NULL;p->id=id;p->window=id;p->interval=0;
     const char* profile=getenv("GLADIO_PROFILE");
-    p->profile=profile&&strcmp(profile,"1")==0;
+    p->profile=!profile||strcmp(profile,"0")!=0;
     p->wire=gd_wire_open(d->name);if(!p->wire)goto fail;
     unsigned width,height,depth;if(!gd_wire_geometry(p->wire,id,&width,&height,&depth))goto fail;
     p->eid=gd_wire_id(p->wire);if(!gd_wire_select(p->wire,id,p->eid)||!resize(p,width,height,depth,NULL))goto fail;
@@ -506,6 +506,7 @@ static void profile_frame(GDDrawable* window,uint64_t start,uint64_t reuse,uint6
         window->profileFrames-window->profileDirectFrames);
     window->profileDirectFrames=0;
     if(currentRenderer)GLRenderer_profileReport(currentRenderer);
+    if(currentRenderer && !currentRenderer->profile.enabled) window->profile = false;
     window->profileMaxGap=window->profileMaxSwap=window->profileGapCount=0;
     memset(window->profileGaps,0,sizeof(window->profileGaps));
     window->profileFrames=0;

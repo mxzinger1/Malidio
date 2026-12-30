@@ -46,24 +46,55 @@ API(const GLubyte*, glGetString, (GLenum name)) {
 }
 
 API(void, glClearColor, (GLfloat r, GLfloat g, GLfloat b, GLfloat a)) {
+    if (currentRenderer && currentRenderer->clearColorKnown &&
+        currentRenderer->clearColorCache[0] == r && currentRenderer->clearColorCache[1] == g &&
+        currentRenderer->clearColorCache[2] == b && currentRenderer->clearColorCache[3] == a)
+        return;
     if (state_change()) {
         glClearColor(r, g, b, a);
+        currentRenderer->clearColorCache[0] = r; currentRenderer->clearColorCache[1] = g;
+        currentRenderer->clearColorCache[2] = b; currentRenderer->clearColorCache[3] = a;
+        currentRenderer->clearColorKnown = true;
     }
 }
 API(void, glClear, (GLbitfield mask)) { if (state_change() && GLRenderer_shouldDraw(currentRenderer)) glClear(mask); }
 API(void, glViewport, (GLint x, GLint y, GLsizei w, GLsizei h)) {
-    if (!state_change()) return;
+    if (!ready()) return;
     GLint cy = gd_clip_y(currentRenderer->clipHeight, y, h);
-    glViewport(x, cy, w, h);
+    if (currentRenderer->vpKnown && currentRenderer->vpCache[0] == x && currentRenderer->vpCache[1] == cy &&
+        currentRenderer->vpCache[2] == w && currentRenderer->vpCache[3] == h)
+        return;
+    if (state_change()) {
+        glViewport(x, cy, w, h);
+        currentRenderer->vpCache[0] = x; currentRenderer->vpCache[1] = cy;
+        currentRenderer->vpCache[2] = w; currentRenderer->vpCache[3] = h;
+        currentRenderer->vpKnown = true;
+    }
 }
 API(void, glScissor, (GLint x, GLint y, GLsizei w, GLsizei h)) {
-    if (!state_change()) return;
+    if (!ready()) return;
     GLint cy = gd_clip_y(currentRenderer->clipHeight, y, h);
-    glScissor(x, cy, w, h);
+    if (currentRenderer->scissorKnown && currentRenderer->scissorCache[0] == x && currentRenderer->scissorCache[1] == cy &&
+        currentRenderer->scissorCache[2] == w && currentRenderer->scissorCache[3] == h)
+        return;
+    if (state_change()) {
+        glScissor(x, cy, w, h);
+        currentRenderer->scissorCache[0] = x; currentRenderer->scissorCache[1] = cy;
+        currentRenderer->scissorCache[2] = w; currentRenderer->scissorCache[3] = h;
+        currentRenderer->scissorKnown = true;
+    }
 }
 API(void, glColorMask, (GLboolean r, GLboolean g, GLboolean b, GLboolean a)) {
+    GLboolean nr = r != 0, ng = g != 0, nb = b != 0, na = a != 0;
+    if (currentRenderer && currentRenderer->colorMaskKnown &&
+        currentRenderer->colorMaskCache[0] == nr && currentRenderer->colorMaskCache[1] == ng &&
+        currentRenderer->colorMaskCache[2] == nb && currentRenderer->colorMaskCache[3] == na)
+        return;
     if (state_change()) {
-        glColorMask(r, g, b, a);
+        glColorMask(nr, ng, nb, na);
+        currentRenderer->colorMaskCache[0] = nr; currentRenderer->colorMaskCache[1] = ng;
+        currentRenderer->colorMaskCache[2] = nb; currentRenderer->colorMaskCache[3] = na;
+        currentRenderer->colorMaskKnown = true;
     }
 }
 API(void, glDepthMask, (GLboolean value)) {
@@ -79,18 +110,33 @@ API(void, glDepthMask, (GLboolean value)) {
     }
 }
 API(void, glDepthFunc, (GLenum func)) {
+    if (currentRenderer && currentRenderer->depthFuncKnown && currentRenderer->depthFuncCache == func)
+        return;
     if (state_change()) {
         glDepthFunc(func);
+        currentRenderer->depthFuncCache = func;
+        currentRenderer->depthFuncKnown = true;
     }
 }
 API(void, glClearDepth, (double value)) {
+    GLfloat v = (GLfloat)value;
+    if (currentRenderer && currentRenderer->clearDepthKnown && currentRenderer->clearDepthCache == v)
+        return;
     if (state_change()) {
-        glClearDepthf((GLfloat)value);
+        glClearDepthf(v);
+        currentRenderer->clearDepthCache = v;
+        currentRenderer->clearDepthKnown = true;
     }
 }
 API(void, glDepthRange, (double near, double far)) {
+    GLfloat n = (GLfloat)near, f = (GLfloat)far;
+    if (currentRenderer && currentRenderer->depthRangeKnown &&
+        currentRenderer->depthRangeCache[0] == n && currentRenderer->depthRangeCache[1] == f)
+        return;
     if (state_change()) {
-        glDepthRangef((GLfloat)near, (GLfloat)far);
+        glDepthRangef(n, f);
+        currentRenderer->depthRangeCache[0] = n; currentRenderer->depthRangeCache[1] = f;
+        currentRenderer->depthRangeKnown = true;
     }
 }
 API(void, glBlendFunc, (GLenum src, GLenum dst)) {
@@ -107,23 +153,39 @@ API(void, glBlendFunc, (GLenum src, GLenum dst)) {
     }
 }
 API(void, glBlendEquation, (GLenum mode)) {
+    if (currentRenderer && currentRenderer->blendEqKnown && currentRenderer->blendEqCache == mode)
+        return;
     if (state_change()) {
         glBlendEquation(mode);
+        currentRenderer->blendEqCache = mode;
+        currentRenderer->blendEqKnown = true;
     }
 }
 API(void, glCullFace, (GLenum mode)) {
+    if (currentRenderer && currentRenderer->cullFaceKnown && currentRenderer->cullFaceCache == mode)
+        return;
     if (state_change()) {
         glCullFace(mode);
+        currentRenderer->cullFaceCache = mode;
+        currentRenderer->cullFaceKnown = true;
     }
 }
 API(void, glFrontFace, (GLenum mode)) {
+    if (currentRenderer && currentRenderer->frontFaceKnown && currentRenderer->frontFaceCache == mode)
+        return;
     if (state_change()) {
         glFrontFace(mode);
+        currentRenderer->frontFaceCache = mode;
+        currentRenderer->frontFaceKnown = true;
     }
 }
 API(void, glLineWidth, (GLfloat width)) {
+    if (currentRenderer && currentRenderer->lineWidthKnown && currentRenderer->lineWidthCache == width)
+        return;
     if (state_change()) {
         glLineWidth(width);
+        currentRenderer->lineWidthCache = width;
+        currentRenderer->lineWidthKnown = true;
     }
 }
 API(void, glPixelStorei, (GLenum pname, GLint param)) {

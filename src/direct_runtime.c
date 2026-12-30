@@ -518,6 +518,7 @@ static void update_clip(GDContext* c) {
     r->clipHeight=height;
     glViewport(vp[0],gd_clip_y(height,vp[1],vp[3]),vp[2],vp[3]);
     glScissor(scissor[0],gd_clip_y(height,scissor[1],scissor[3]),scissor[2],scissor[3]);
+    r->vpKnown = r->scissorKnown = false;
 }
 void gd_context_update_clip(void) {
     GDContext* c=gd_context_current();if(c)update_clip(c);
@@ -778,7 +779,7 @@ int gd_context_bind(GDContext* c,GDTarget* draw,GDTarget* read) {
            (!c->initialized||!c->renderer.host.clipControl))goto failed_current;
         GLuint df=dv?dv->fbo:0,rf=rv?rv->fbo:0;
         if(!c->initialized){GLRenderer_initOnEGLContext(&c->renderer);detect_host_capabilities(&c->renderer);if(c->renderer.profile.enabled)println("GladioPersistent enabled=%d supported=%d",c->renderer.persistentStreams,c->renderer.host.bufferStorage!=NULL);c->initialized=true;for(int k=0;k<MAX_GENERIC_VERTEX_ATTRIBS;k++)c->renderer.genericValues[k][3]=1;
-            if(draw){glViewport(0,0,draw->width,draw->height);glScissor(0,0,draw->width,draw->height);}}
+            if(draw){glViewport(0,0,draw->width,draw->height);glScissor(0,0,draw->width,draw->height);c->renderer.vpKnown=c->renderer.scissorKnown=false;}}
         /* Entering the direct color ring changes only color storage. Seed
            its persistent depth/stencil from the lower-left private target,
            converting orientation once rather than copying on every swap. */

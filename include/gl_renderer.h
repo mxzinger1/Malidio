@@ -240,6 +240,12 @@ typedef struct GLRenderer {
     uint32_t batchAttribMask;
     bool blendFuncKnown, depthMaskKnown, depthMask, immediateStateDirty, batchPreTransformed, legacyFastBound;
     GLenum blendSrc, blendDst;
+    bool vpKnown, scissorKnown, colorMaskKnown, clearColorKnown, clearDepthKnown, depthRangeKnown, lineWidthKnown;
+    bool depthFuncKnown, blendEqKnown, cullFaceKnown, frontFaceKnown;
+    GLint vpCache[4], scissorCache[4];
+    GLboolean colorMaskCache[4];
+    GLfloat clearColorCache[4], clearDepthCache, depthRangeCache[2], lineWidthCache;
+    GLenum depthFuncCache, blendEqCache, cullFaceCache, frontFaceCache;
     GLuint immediateBoundBuffer;
     struct { GLsizei width, height; GLint internalFormat; } proxyTex2D[31];
     GLuint bufferIds[VERTEX_ATTRIB_COUNT+1];

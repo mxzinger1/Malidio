@@ -22,14 +22,17 @@ API(void,glBlendColor,(GLfloat red,GLfloat green,GLfloat blue,GLfloat alpha)){
 }
 API(void,glBlendEquationSeparate,(GLenum modeRGB,GLenum modeAlpha)){
     if(!gd_api_state_change()){return;}
+    currentRenderer->blendEqKnown=false;
     glBlendEquationSeparate(modeRGB,modeAlpha);
 }
 API(void,glBlendEquationSeparatei,(GLuint buf,GLenum modeRGB,GLenum modeAlpha)){
     if(!gd_api_state_change()){return;}
+    currentRenderer->blendEqKnown=false;
     glBlendEquationSeparatei(buf,modeRGB,modeAlpha);
 }
 API(void,glBlendEquationi,(GLuint buf,GLenum mode)){
     if(!gd_api_state_change()){return;}
+    currentRenderer->blendEqKnown=false;
     glBlendEquationi(buf,mode);
 }
 API(void,glBlendFuncSeparate,(GLenum sfactorRGB,GLenum dfactorRGB,GLenum sfactorAlpha,GLenum dfactorAlpha)){
@@ -69,6 +72,7 @@ API(void,glClearBufferuiv,(GLenum buffer,GLint drawbuffer,const GLuint *value)){
 }
 API(void,glClearDepthf,(GLfloat d)){
     if(!gd_api_state_change()){return;}
+    currentRenderer->clearDepthKnown=false;
     glClearDepthf(d);
 }
 API(void,glClearStencil,(GLint s)){
@@ -140,6 +144,7 @@ API(void,glDeleteTransformFeedbacks,(GLsizei n,const GLuint *ids)){
 }
 API(void,glDepthRangef,(GLfloat n,GLfloat f)){
     if(!gd_api_state_change()){return;}
+    currentRenderer->depthRangeKnown=false;
     glDepthRangef(n,f);
 }
 API(void,glDisablei,(GLenum target,GLuint index)){

@@ -128,6 +128,7 @@ void AttribStack_pop() {
 
         glClearColor(stack->clearColor[0], stack->clearColor[1], stack->clearColor[2], stack->clearColor[3]);
         glColorMask(stack->colorMask[0], stack->colorMask[1], stack->colorMask[2], stack->colorMask[3]);
+        currentRenderer->clearColorKnown = currentRenderer->colorMaskKnown = false;
     }
 
     if (mask & GL_CURRENT_BIT) {
@@ -142,6 +143,7 @@ void AttribStack_pop() {
         GLRenderer_setCapabilityState(currentRenderer, GL_DEPTH_TEST, stack->depthTest, -1);
         glDepthFunc(stack->depthFunc);
         glClearDepthf(stack->clearDepth);
+        currentRenderer->depthFuncKnown = currentRenderer->clearDepthKnown = false;
         bool dm = stack->depthMask != 0;
         if (!currentRenderer->depthMaskKnown || currentRenderer->depthMask != dm) {
             glDepthMask(dm);
@@ -184,6 +186,7 @@ void AttribStack_pop() {
     if (mask & GL_SCISSOR_BIT) {
         GLRenderer_setCapabilityState(currentRenderer, GL_SCISSOR_TEST, stack->scissorTest, -1);
         glScissor(stack->scissorBox[0], stack->scissorBox[1], stack->scissorBox[2], stack->scissorBox[3]);
+        currentRenderer->scissorKnown = false;
     }
 
     if (mask & GL_STENCIL_BUFFER_BIT) {
@@ -217,6 +220,7 @@ void AttribStack_pop() {
     if (mask & GL_VIEWPORT_BIT) {
         glViewport(stack->viewportSize[0], stack->viewportSize[1], stack->viewportSize[2], stack->viewportSize[3]);
         glDepthRangef(stack->depthRange[0], stack->depthRange[1]);
+        currentRenderer->vpKnown = currentRenderer->depthRangeKnown = false;
     }
 
     free(stack);

@@ -3868,6 +3868,7 @@ void ShaderConverter_updateBoundProgram() {
             glUniform1f(program->location.fog[4], scale);
         }
     }
+}
 
 void ShaderConverter_onDestroy(GLClientState* clientState) {
     for (int i = clientState->shaders->size-1; i >= 0; i--) {

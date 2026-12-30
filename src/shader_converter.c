@@ -3674,6 +3674,13 @@ void ShaderConverter_updateBoundProgram() {
         GLRenderer_useARBProgram(currentRenderer, true);
         return;
     }
+    
+void ShaderConverter_updateBoundProgram() {
+    GLClientState* clientState = &currentRenderer->clientState;
+    if (!clientState->program) {
+        GLRenderer_useARBProgram(currentRenderer, true);
+        return;
+    }
 
     ShaderProgram* program = clientState->program;
 
@@ -3697,34 +3704,74 @@ void ShaderConverter_updateBoundProgram() {
 
     if (!program->hasBuiltinUniforms) return;
 
+    // Per-program uniform cache keyed by program id; resets cleanly whenever
+    // the bound program switches so direct_shaders always gets fresh uploads.
+    static GLuint cachedProgramId = 0;
+    static bool hasAlphaTest = false;
+    static float cachedAlphaFunc = 0.0f, cachedAlphaRef = 0.0f;
+    static bool hasMV = false, hasP = false, hasMVP = false, hasTex = false, hasNormal = false;
+    static float cachedMV[16], cachedP[16], cachedTex[16], cachedNormal[9];
+    static bool hasFog = false;
+    static float cachedFogColor[4], cachedFogD = 0.0f, cachedFogS = 0.0f, cachedFogE = 0.0f;
+
+    if (cachedProgramId != program->id) {
+        cachedProgramId = program->id;
+        hasAlphaTest = false;
+        hasMV = false;
+        hasP = false;
+        hasMVP = false;
+        hasTex = false;
+        hasNormal = false;
+        hasFog = false;
+    }
+
     if (program->location.alphaTest != -1) {
         float func = (float)(currentRenderer->state.alphaTest.enabled ? currentRenderer->state.alphaTest.func : GL_ALWAYS);
         float ref = currentRenderer->state.alphaTest.ref;
-        glUniform2f(program->location.alphaTest, func, ref);
+        if (!hasAlphaTest || cachedAlphaFunc != func || cachedAlphaRef != ref) {
+            cachedAlphaFunc = func;
+            cachedAlphaRef = ref;
+            hasAlphaTest = true;
+            glUniform2f(program->location.alphaTest, func, ref);
+        }
     }
 
     float* mv = NULL;
     float* p = NULL;
+    bool mvDirty = false;
+    bool pDirty = false;
+
     if (program->location.modelViewMatrix != -1 ||
         program->location.modelViewProjectionMatrix != -1 ||
         program->location.normalMatrix != -1) {
         mv = GLRenderer_getMatrixFromStack(currentRenderer, MODEL_VIEW_MATRIX_INDEX);
+        if (!hasMV || memcmp(cachedMV, mv, sizeof(cachedMV)) != 0) {
+            memcpy(cachedMV, mv, sizeof(cachedMV));
+            hasMV = true;
+            mvDirty = true;
+        }
     }
     if (program->location.projectionMatrix != -1 ||
         program->location.modelViewProjectionMatrix != -1) {
         p = GLRenderer_getMatrixFromStack(currentRenderer, PROJECTION_MATRIX_INDEX);
+        if (!hasP || memcmp(cachedP, p, sizeof(cachedP)) != 0) {
+            memcpy(cachedP, p, sizeof(cachedP));
+            hasP = true;
+            pDirty = true;
+        }
     }
 
-    if (program->location.modelViewMatrix != -1) {
+    if (program->location.modelViewMatrix != -1 && mvDirty) {
         glUniformMatrix4fv(program->location.modelViewMatrix, 1, GL_FALSE, mv);
     }
-    if (program->location.projectionMatrix != -1) {
+    if (program->location.projectionMatrix != -1 && pDirty) {
         glUniformMatrix4fv(program->location.projectionMatrix, 1, GL_FALSE, p);
     }
-    if (program->location.modelViewProjectionMatrix != -1) {
+    if (program->location.modelViewProjectionMatrix != -1 && (!hasMVP || mvDirty || pDirty)) {
         float mvp[16];
         mat4_multiply(mvp, p, mv);
         glUniformMatrix4fv(program->location.modelViewProjectionMatrix, 1, GL_FALSE, mvp);
+        hasMVP = true;
     }
 
     bool anyTexMatrix = false;
@@ -3736,14 +3783,18 @@ void ShaderConverter_updateBoundProgram() {
     }
     if (anyTexMatrix) {
         const float* tex = GLRenderer_getMatrixFromStack(currentRenderer, TEXTURE_MATRIX_INDEX);
-        for (int i = 0; i < MAX_TEXTURES; i++) {
-            if (program->location.textureMatrix[i] != -1) {
-                glUniformMatrix4fv(program->location.textureMatrix[i], 1, GL_FALSE, tex);
+        if (!hasTex || memcmp(cachedTex, tex, sizeof(cachedTex)) != 0) {
+            memcpy(cachedTex, tex, sizeof(cachedTex));
+            hasTex = true;
+            for (int i = 0; i < MAX_TEXTURES; i++) {
+                if (program->location.textureMatrix[i] != -1) {
+                    glUniformMatrix4fv(program->location.textureMatrix[i], 1, GL_FALSE, tex);
+                }
             }
         }
     }
 
-    if (program->location.normalMatrix != -1) {
+    if (program->location.normalMatrix != -1 && (!hasNormal || mvDirty)) {
         float inverse[16];
         mat4_inverse(inverse, mv);
         float normal[9];
@@ -3752,9 +3803,13 @@ void ShaderConverter_updateBoundProgram() {
                 normal[col * 3 + row] = inverse[row * 4 + col];
             }
         }
-        glUniformMatrix3fv(program->location.normalMatrix, 1, GL_FALSE, normal);
+        if (!hasNormal || memcmp(cachedNormal, normal, sizeof(cachedNormal)) != 0) {
+            memcpy(cachedNormal, normal, sizeof(cachedNormal));
+            hasNormal = true;
+            glUniformMatrix3fv(program->location.normalMatrix, 1, GL_FALSE, normal);
+        }
     }
-    
+
     if (program->builtinFlags & FLAG_LIGHT_SOURCE) {
         for (int i = 0; i < MAX_LIGHTS; i++) {
             GLint* loc = program->location.lights[i];
@@ -3816,14 +3871,22 @@ void ShaderConverter_updateBoundProgram() {
         float fd = currentRenderer->state.fog.density;
         float fs = currentRenderer->state.fog.start;
         float fe = currentRenderer->state.fog.end;
+        if (!hasFog || memcmp(cachedFogColor, fc, sizeof(cachedFogColor)) != 0 ||
+            cachedFogD != fd || cachedFogS != fs || cachedFogE != fe) {
+            memcpy(cachedFogColor, fc, sizeof(cachedFogColor));
+            cachedFogD = fd;
+            cachedFogS = fs;
+            cachedFogE = fe;
+            hasFog = true;
 
-        glUniform4fv(program->location.fog[0], 1, fc);
-        glUniform1f(program->location.fog[1], fd);
-        glUniform1f(program->location.fog[2], fs);
-        glUniform1f(program->location.fog[3], fe);
-        float range = fe - fs;
-        float scale = (range != 0.0f) ? (1.0f / range) : 0.0f;
-        glUniform1f(program->location.fog[4], scale);
+            glUniform4fv(program->location.fog[0], 1, fc);
+            glUniform1f(program->location.fog[1], fd);
+            glUniform1f(program->location.fog[2], fs);
+            glUniform1f(program->location.fog[3], fe);
+            float range = fe - fs;
+            float scale = (range != 0.0f) ? (1.0f / range) : 0.0f;
+            glUniform1f(program->location.fog[4], scale);
+        }
     }
 }
 

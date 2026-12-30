@@ -971,3 +971,11 @@ void alias_glWindowPos3f(GLfloat x, GLfloat y, GLfloat z) __asm__("glWindowPos3f
 API(void,glWindowPos3sv,(const GLshort* v)){alias_glWindowPos3f((GLfloat)v[0], (GLfloat)v[1], (GLfloat)v[2]);}
 void alias_glWindowPos3sv(const GLshort* v) __asm__("glWindowPos3sv");
 API(void,glWindowPos3svARB,(const GLshort* v)){alias_glWindowPos3sv(v);}
+void alias_glLoadTransposeMatrixf(const GLfloat* m) __asm__("glLoadTransposeMatrixf");
+API(void,glLoadTransposeMatrixfARB,(const GLfloat* m)){alias_glLoadTransposeMatrixf(m);}
+void alias_glLoadTransposeMatrixd(const GLdouble* m) __asm__("glLoadTransposeMatrixd");
+API(void,glLoadTransposeMatrixdARB,(const GLdouble* m)){alias_glLoadTransposeMatrixd(m);}
+void alias_glMultTransposeMatrixf(const GLfloat* m) __asm__("glMultTransposeMatrixf");
+API(void,glMultTransposeMatrixfARB,(const GLfloat* m)){alias_glMultTransposeMatrixf(m);}
+void alias_glMultTransposeMatrixd(const GLdouble* m) __asm__("glMultTransposeMatrixd");
+API(void,glMultTransposeMatrixdARB,(const GLdouble* m)){alias_glMultTransposeMatrixd(m);}

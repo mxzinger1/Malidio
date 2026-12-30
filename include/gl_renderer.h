@@ -169,7 +169,7 @@ typedef struct GDHostExtensions {
 /* Per-slot immutable upload store, with disjoint fenced pages. */
 enum {
     GD_STREAM_PAGES = 4,
-    GD_STREAM_PAGE_BYTES = 4 * 1024 * 1024,
+    GD_STREAM_PAGE_BYTES = 1024 * 1024,
     GD_STREAM_KICK_BYTES = 256 * 1024,
     GD_STREAM_MAX_FRAME_KICKS = 2
 };

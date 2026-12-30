@@ -179,9 +179,14 @@ static size_t reserve_stream(GLRenderer *r, GLenum target, unsigned slot, size_t
     }
 
     if (capacity < bytes || offset > capacity || bytes > capacity - offset) {
-        if (capacity < MALI_STREAM_RING_BYTES) {
-            capacity = MALI_STREAM_RING_BYTES;
-        }
+        /* Grow the ring only as far as this slot actually needs: TBDR phones
+           have little RAM, so a 2 MB store per attribute slot is wasteful. */
+        size_t next = capacity ? capacity : 64u * 1024u;
+        while (next < offset + bytes)
+            next *= 2;
+        if (next > MALI_STREAM_RING_BYTES)
+            next = MALI_STREAM_RING_BYTES;
+        capacity = next;
         glBufferData(target, capacity, NULL, GL_STREAM_DRAW);
         if (r->profile.enabled) ++r->profile.orphans;
         r->streamCapacity[slot] = capacity;

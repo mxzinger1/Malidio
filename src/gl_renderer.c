@@ -1843,6 +1843,14 @@ void GLRenderer_addArrayElement(GLRenderer* renderer, int index) {
     }
 }
 
+bool GLRenderer_scissorEnabled(GLRenderer* renderer) {
+    if (!renderer->scissorTestKnown) {
+        renderer->scissorTest = glIsEnabled(GL_SCISSOR_TEST) != 0;
+        renderer->scissorTestKnown = true;
+    }
+    return renderer->scissorTest;
+}
+
 void GLRenderer_setCapabilityState(GLRenderer* renderer, GLenum cap, bool state, int index) {
     if(cap>=GL_TEXTURE_GEN_S && cap<=GL_TEXTURE_GEN_Q) {
         unsigned bit=1u<<(cap-GL_TEXTURE_GEN_S);
@@ -1875,6 +1883,18 @@ void GLRenderer_setCapabilityState(GLRenderer* renderer, GLenum cap, bool state,
         return;
     }
     switch (cap) {
+        case GL_BLEND:
+            if (renderer->blendEnabledKnown && renderer->blendEnabled == state) break;
+            if (state) glEnable(cap); else glDisable(cap);
+            renderer->blendEnabledKnown = true;
+            renderer->blendEnabled = state;
+            break;
+        case GL_SCISSOR_TEST:
+            if (renderer->scissorTestKnown && renderer->scissorTest == state) break;
+            if (state) glEnable(cap); else glDisable(cap);
+            renderer->scissorTestKnown = true;
+            renderer->scissorTest = state;
+            break;
         case GL_LIGHTING:
             renderer->state.lighting = state;
             break;
@@ -2233,6 +2253,32 @@ void GLRenderer_destroy(GLRenderer* renderer) {
     }
 }
 
+static GLint gd_unclip_y(int height, GLint y, GLint extent) {
+    if (!height) return y;
+    return height - y - extent;
+}
+static void gd_put_int(void* params, GLenum type, int i, GLint v) {
+    if (!params) return;
+    if (type == GL_FLOAT) ((GLfloat*)params)[i] = (GLfloat)v;
+    else if (type == GL_BOOL) ((GLboolean*)params)[i] = v ? GL_TRUE : GL_FALSE;
+    else ((GLint*)params)[i] = v;
+}
+static void gd_put_float(void* params, GLenum type, int i, GLfloat v) {
+    if (!params) return;
+    if (type == GL_BOOL) ((GLboolean*)params)[i] = v != 0.0f ? GL_TRUE : GL_FALSE;
+    else if (type == GL_INT) ((GLint*)params)[i] = (GLint)v;
+    else ((GLfloat*)params)[i] = v;
+}
+static void gd_put_bool(void* params, GLenum type, int i, bool v) {
+    gd_put_int(params, type, i, v ? 1 : 0);
+}
+static void gd_query_driver_param(GLenum pname, GLenum type, void* params) {
+    if (!params) return;
+    if (type == GL_FLOAT) glGetFloatv(pname, params);
+    else if (type == GL_BOOL) glGetBooleanv(pname, params);
+    else glGetIntegerv(pname, params);
+}
+
 int GLRenderer_getParamsv(GLRenderer* renderer, GLenum pname, GLenum type, void* params) {
     int paramSize = type == GL_BOOL ? sizeof(GLboolean) : sizeof(GLint);
     if(pname>=GL_TEXTURE_GEN_S&&pname<=GL_TEXTURE_GEN_Q) {
@@ -2408,6 +2454,122 @@ int GLRenderer_getParamsv(GLRenderer* renderer, GLenum pname, GLenum type, void*
         }
         case GL_ACTIVE_TEXTURE:
             if (params) *(GLenum*)params = GL_TEXTURE0 + renderer->clientState.activeTexture;
+            break;
+        case GL_BLEND:
+            if (!renderer->blendEnabledKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_bool(params, type, 0, renderer->blendEnabled);
+            paramSize = sizeof(GLboolean);
+            break;
+        case GL_DEPTH_TEST:
+        case GL_CULL_FACE:
+        case GL_STENCIL_TEST: {
+            uint32_t bit = pname == GL_DEPTH_TEST ? 1u : pname == GL_CULL_FACE ? 2u : 4u;
+            if (!(renderer->capabilitiesKnown & bit)) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_bool(params, type, 0, (renderer->capabilitiesEnabled & bit) != 0);
+            paramSize = sizeof(GLboolean);
+            break;
+        }
+        case GL_SCISSOR_TEST:
+            if (!renderer->scissorTestKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_bool(params, type, 0, renderer->scissorTest);
+            paramSize = sizeof(GLboolean);
+            break;
+        case GL_BLEND_SRC:
+        case GL_BLEND_SRC_RGB:
+            if (!renderer->blendFuncKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_int(params, type, 0, (GLint)renderer->blendSrc);
+            break;
+        case GL_BLEND_DST:
+        case GL_BLEND_DST_RGB:
+            if (!renderer->blendFuncKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_int(params, type, 0, (GLint)renderer->blendDst);
+            break;
+        case GL_DEPTH_FUNC:
+            if (!renderer->depthFuncKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_int(params, type, 0, (GLint)renderer->depthFuncCache);
+            break;
+        case GL_DEPTH_WRITEMASK:
+            if (!renderer->depthMaskKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_bool(params, type, 0, renderer->depthMask);
+            paramSize = sizeof(GLboolean);
+            break;
+        case GL_DEPTH_CLEAR_VALUE:
+            if (!renderer->clearDepthKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_float(params, type, 0, renderer->clearDepthCache);
+            break;
+        case GL_DEPTH_RANGE:
+            if (!renderer->depthRangeKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_float(params, type, 0, renderer->depthRangeCache[0]);
+            gd_put_float(params, type, 1, renderer->depthRangeCache[1]);
+            paramSize = 2 * sizeof(GLfloat);
+            break;
+        case GL_VIEWPORT:
+            if (!renderer->vpKnown) {
+                GLint v[4]; glGetIntegerv(pname, v); v[1] = gd_unclip_y(renderer->clipHeight, v[1], v[3]);
+                for (int i = 0; i < 4; i++) gd_put_int(params, type, i, v[i]);
+                paramSize = 4 * sizeof(GLint);
+                break;
+            }
+            gd_put_int(params, type, 0, renderer->vpCache[0]);
+            gd_put_int(params, type, 1, gd_unclip_y(renderer->clipHeight, renderer->vpCache[1], renderer->vpCache[3]));
+            gd_put_int(params, type, 2, renderer->vpCache[2]);
+            gd_put_int(params, type, 3, renderer->vpCache[3]);
+            paramSize = 4 * sizeof(GLint);
+            break;
+        case GL_SCISSOR_BOX:
+            if (!renderer->scissorKnown) {
+                GLint v[4]; glGetIntegerv(pname, v); v[1] = gd_unclip_y(renderer->clipHeight, v[1], v[3]);
+                for (int i = 0; i < 4; i++) gd_put_int(params, type, i, v[i]);
+                paramSize = 4 * sizeof(GLint);
+                break;
+            }
+            gd_put_int(params, type, 0, renderer->scissorCache[0]);
+            gd_put_int(params, type, 1, gd_unclip_y(renderer->clipHeight, renderer->scissorCache[1], renderer->scissorCache[3]));
+            gd_put_int(params, type, 2, renderer->scissorCache[2]);
+            gd_put_int(params, type, 3, renderer->scissorCache[3]);
+            paramSize = 4 * sizeof(GLint);
+            break;
+        case GL_COLOR_CLEAR_VALUE:
+            if (!renderer->clearColorKnown) { gd_query_driver_param(pname, type, params); break; }
+            for (int i = 0; i < 4; i++) gd_put_float(params, type, i, renderer->clearColorCache[i]);
+            paramSize = 4 * sizeof(GLfloat);
+            break;
+        case GL_COLOR_WRITEMASK:
+            if (!renderer->colorMaskKnown) { gd_query_driver_param(pname, type, params); break; }
+            for (int i = 0; i < 4; i++) gd_put_bool(params, type, i, renderer->colorMaskCache[i] != 0);
+            paramSize = 4 * sizeof(GLboolean);
+            break;
+        case GL_STENCIL_FUNC:
+            if (!renderer->stencilFuncKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_int(params, type, 0, (GLint)renderer->stencilFuncCache);
+            break;
+        case GL_STENCIL_REF:
+            if (!renderer->stencilFuncKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_int(params, type, 0, renderer->stencilRefCache);
+            break;
+        case GL_STENCIL_VALUE_MASK:
+            if (!renderer->stencilFuncKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_int(params, type, 0, renderer->stencilReadMaskCache);
+            break;
+        case GL_STENCIL_WRITEMASK:
+            if (!renderer->stencilWriteMaskKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_int(params, type, 0, renderer->stencilWriteMaskCache);
+            break;
+        case GL_STENCIL_FAIL:
+            if (!renderer->stencilOpKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_int(params, type, 0, (GLint)renderer->stencilFailCache);
+            break;
+        case GL_STENCIL_PASS_DEPTH_FAIL:
+            if (!renderer->stencilOpKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_int(params, type, 0, (GLint)renderer->stencilZFailCache);
+            break;
+        case GL_STENCIL_PASS_DEPTH_PASS:
+            if (!renderer->stencilOpKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_int(params, type, 0, (GLint)renderer->stencilZPassCache);
+            break;
+        case GL_STENCIL_CLEAR_VALUE:
+            if (!renderer->stencilClearKnown) { gd_query_driver_param(pname, type, params); break; }
+            gd_put_int(params, type, 0, renderer->stencilClearCache);
             break;
         default:
             if (pname == GL_POINT_SIZE_RANGE) pname = GL_ALIASED_POINT_SIZE_RANGE;

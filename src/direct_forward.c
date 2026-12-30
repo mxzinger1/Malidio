@@ -71,13 +71,7 @@ API(void,glClearBufferuiv,(GLenum buffer,GLint drawbuffer,const GLuint *value)){
     if(GLRenderer_shouldDraw(currentRenderer)) glClearBufferuiv(buffer,drawbuffer,value);
 }
 API(void,glClearDepthf,(GLfloat d)){
-    if(!gd_api_state_change()){return;}
-    currentRenderer->clearDepthKnown=false;
-    glClearDepthf(d);
-}
-API(void,glClearStencil,(GLint s)){
-    if(!gd_api_state_change()){return;}
-    glClearStencil(s);
+    gd_cached_clear_depth(d);
 }
 API(GLenum,glClientWaitSync,(GLsync sync,GLbitfield flags,GLuint64 timeout)){ GD_STARTUP_WATCH();
     if(!gd_api_state_change()){return 0;}
@@ -143,9 +137,7 @@ API(void,glDeleteTransformFeedbacks,(GLsizei n,const GLuint *ids)){
     glDeleteTransformFeedbacks(n,ids);
 }
 API(void,glDepthRangef,(GLfloat n,GLfloat f)){
-    if(!gd_api_state_change()){return;}
-    currentRenderer->depthRangeKnown=false;
-    glDepthRangef(n,f);
+    gd_cached_depth_range(n,f);
 }
 API(void,glDisablei,(GLenum target,GLuint index)){
     if(!gd_api_state_change()){return;}
@@ -450,30 +442,6 @@ API(void,glSamplerParameteri,(GLuint sampler,GLenum pname,GLint param)){
 API(void,glSamplerParameteriv,(GLuint sampler,GLenum pname,const GLint *param)){
     if(!gd_api_state_change()){return;}
     glSamplerParameteriv(sampler,pname,param);
-}
-API(void,glStencilFunc,(GLenum func,GLint ref,GLuint mask)){
-    if(!gd_api_state_change()){return;}
-    glStencilFunc(func,ref,mask);
-}
-API(void,glStencilFuncSeparate,(GLenum face,GLenum func,GLint ref,GLuint mask)){
-    if(!gd_api_state_change()){return;}
-    glStencilFuncSeparate(face,func,ref,mask);
-}
-API(void,glStencilMask,(GLuint mask)){
-    if(!gd_api_state_change()){return;}
-    glStencilMask(mask);
-}
-API(void,glStencilMaskSeparate,(GLenum face,GLuint mask)){
-    if(!gd_api_state_change()){return;}
-    glStencilMaskSeparate(face,mask);
-}
-API(void,glStencilOp,(GLenum fail,GLenum zfail,GLenum zpass)){
-    if(!gd_api_state_change()){return;}
-    glStencilOp(fail,zfail,zpass);
-}
-API(void,glStencilOpSeparate,(GLenum face,GLenum sfail,GLenum dpfail,GLenum dppass)){
-    if(!gd_api_state_change()){return;}
-    glStencilOpSeparate(face,sfail,dpfail,dppass);
 }
 API(void,glTexBuffer,(GLenum target,GLenum internalformat,GLuint buffer)){
     if(!gd_api_state_change()){return;}

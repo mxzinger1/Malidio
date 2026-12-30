@@ -242,6 +242,10 @@ typedef struct GLRenderer {
     GLenum blendSrc, blendDst;
     bool vpKnown, scissorKnown, colorMaskKnown, clearColorKnown, clearDepthKnown, depthRangeKnown, lineWidthKnown;
     bool depthFuncKnown, blendEqKnown, cullFaceKnown, frontFaceKnown;
+    bool blendEnabledKnown, blendEnabled, scissorTestKnown, scissorTest;
+    bool stencilFuncKnown, stencilOpKnown, stencilWriteMaskKnown, stencilClearKnown;
+    GLenum stencilFuncCache, stencilFailCache, stencilZFailCache, stencilZPassCache;
+    GLint stencilRefCache, stencilReadMaskCache, stencilWriteMaskCache, stencilClearCache;
     GLint vpCache[4], scissorCache[4];
     GLboolean colorMaskCache[4];
     GLfloat clearColorCache[4], clearDepthCache, depthRangeCache[2], lineWidthCache;
@@ -330,6 +334,7 @@ extern void GLRenderer_setCurrentAttrib(GLRenderer* renderer, int arrayIdx, cons
 extern void GLRenderer_prepareBatchArrays(GLRenderer* renderer, int addedVertices);
 extern void GLRenderer_reserveBatchVertices(GLRenderer* renderer, int addedVertices);
 extern void GLRenderer_addArrayElement(GLRenderer* renderer, int index);
+extern bool GLRenderer_scissorEnabled(GLRenderer*);
 extern void GLRenderer_setCapabilityState(GLRenderer* renderer, GLenum cap, bool state, int index);
 extern void GLRenderer_setMaterialParams(GLRenderer* renderer, GLenum face, GLenum pname, void* params);
 extern void GLRenderer_setLightParams(GLRenderer* renderer, GLenum id, GLenum pname, void* params);

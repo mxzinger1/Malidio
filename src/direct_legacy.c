@@ -274,6 +274,14 @@ API(GLboolean,glIsEnabled,(GLenum cap)){
     case GL_FOG:return currentRenderer->state.fog.enabled;case GL_COLOR_MATERIAL:return currentRenderer->state.colorMaterial.enabled;
     case GL_TEXTURE_1D:case GL_TEXTURE_2D:case GL_TEXTURE_3D:case GL_TEXTURE_RECTANGLE:case GL_TEXTURE_CUBE_MAP:
         return !!(currentRenderer->state.enabledTextures[currentRenderer->clientState.activeTexture]&getTexTargetFlag(cap));
+    case GL_BLEND:
+        if(currentRenderer->blendEnabledKnown)return currentRenderer->blendEnabled;
+        currentRenderer->blendEnabled=glIsEnabled(cap)!=0;currentRenderer->blendEnabledKnown=true;return currentRenderer->blendEnabled;
+    case GL_SCISSOR_TEST:return GLRenderer_scissorEnabled(currentRenderer);
+    case GL_DEPTH_TEST:case GL_CULL_FACE:case GL_STENCIL_TEST:{
+        uint32_t bit=cap==GL_DEPTH_TEST?1u:cap==GL_CULL_FACE?2u:4u;
+        if(!(currentRenderer->capabilitiesKnown&bit)){GLboolean v=glIsEnabled(cap);currentRenderer->capabilitiesKnown|=bit;if(v)currentRenderer->capabilitiesEnabled|=bit;else currentRenderer->capabilitiesEnabled&=~bit;}
+        return (currentRenderer->capabilitiesEnabled&bit)!=0;}
     default:return glIsEnabled(cap);}
 }
 API(void,glGenProgramsARB,(GLsizei n,GLuint* ids)){if(!gd_api_state_change())return;if(n<0){gd_api_error(GL_INVALID_VALUE);return;}for(int i=0;i<n;i++)ids[i]=ARBProgram_create()->id;}

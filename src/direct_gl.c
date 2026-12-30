@@ -139,6 +139,8 @@ API(void, glDepthRange, (double near, double far)) {
         currentRenderer->depthRangeKnown = true;
     }
 }
+void gd_cached_clear_depth(double value) { api_glClearDepth(value); }
+void gd_cached_depth_range(double near, double far) { api_glDepthRange(near, far); }
 API(void, glBlendFunc, (GLenum src, GLenum dst)) {
     if (GD_LIST_RECORD(GD_LIST_glBlendFunc, (double[]){src, dst}, 2)) return;
     if (currentRenderer && !currentRenderer->activeMesh &&
@@ -186,6 +188,70 @@ API(void, glLineWidth, (GLfloat width)) {
         glLineWidth(width);
         currentRenderer->lineWidthCache = width;
         currentRenderer->lineWidthKnown = true;
+    }
+}
+
+API(void, glStencilFunc, (GLenum func, GLint ref, GLuint mask)) {
+    if (currentRenderer && currentRenderer->stencilFuncKnown &&
+        currentRenderer->stencilFuncCache == func && currentRenderer->stencilRefCache == ref &&
+        currentRenderer->stencilReadMaskCache == (GLint)mask)
+        return;
+    if (state_change()) {
+        glStencilFunc(func, ref, mask);
+        currentRenderer->stencilFuncCache = func;
+        currentRenderer->stencilRefCache = ref;
+        currentRenderer->stencilReadMaskCache = (GLint)mask;
+        currentRenderer->stencilFuncKnown = true;
+    }
+}
+API(void, glStencilFuncSeparate, (GLenum face, GLenum func, GLint ref, GLuint mask)) {
+    if (!state_change()) return;
+    glStencilFuncSeparate(face, func, ref, mask);
+    if (face == GL_FRONT)
+        currentRenderer->stencilFuncKnown = false;
+    else
+        currentRenderer->stencilFuncKnown = false;
+}
+API(void, glStencilMask, (GLuint mask)) {
+    if (currentRenderer && currentRenderer->stencilWriteMaskKnown &&
+        currentRenderer->stencilWriteMaskCache == (GLint)mask)
+        return;
+    if (state_change()) {
+        glStencilMask(mask);
+        currentRenderer->stencilWriteMaskCache = (GLint)mask;
+        currentRenderer->stencilWriteMaskKnown = true;
+    }
+}
+API(void, glStencilMaskSeparate, (GLenum face, GLuint mask)) {
+    if (!state_change()) return;
+    glStencilMaskSeparate(face, mask);
+    currentRenderer->stencilWriteMaskKnown = false;
+}
+API(void, glStencilOp, (GLenum fail, GLenum zfail, GLenum zpass)) {
+    if (currentRenderer && currentRenderer->stencilOpKnown &&
+        currentRenderer->stencilFailCache == fail && currentRenderer->stencilZFailCache == zfail &&
+        currentRenderer->stencilZPassCache == zpass)
+        return;
+    if (state_change()) {
+        glStencilOp(fail, zfail, zpass);
+        currentRenderer->stencilFailCache = fail;
+        currentRenderer->stencilZFailCache = zfail;
+        currentRenderer->stencilZPassCache = zpass;
+        currentRenderer->stencilOpKnown = true;
+    }
+}
+API(void, glStencilOpSeparate, (GLenum face, GLenum sfail, GLenum dpfail, GLenum dppass)) {
+    if (!state_change()) return;
+    glStencilOpSeparate(face, sfail, dpfail, dppass);
+    currentRenderer->stencilOpKnown = false;
+}
+API(void, glClearStencil, (GLint s)) {
+    if (currentRenderer && currentRenderer->stencilClearKnown && currentRenderer->stencilClearCache == s)
+        return;
+    if (state_change()) {
+        glClearStencil(s);
+        currentRenderer->stencilClearCache = s;
+        currentRenderer->stencilClearKnown = true;
     }
 }
 API(void, glPixelStorei, (GLenum pname, GLint param)) {
@@ -504,7 +570,8 @@ API(void, glGetIntegerv, (GLenum pname, GLint* params)) {
         case GL_MAX_PROJECTION_STACK_DEPTH:case GL_MAX_TEXTURE_STACK_DEPTH:*params=2;return;
         case GL_TEXTURE_BINDING_1D:case GL_TEXTURE_BINDING_2D:case GL_TEXTURE_BINDING_3D:case GL_TEXTURE_BINDING_CUBE_MAP:
             *params=GLTexture_getBindingId(getTexTargetForBinding(pname));return;
-        case GL_VIEWPORT:case GL_SCISSOR_BOX:glGetIntegerv(pname,params);params[1]=gd_clip_y(currentRenderer->clipHeight,params[1],params[3]);return;
+        case GL_VIEWPORT:case GL_SCISSOR_BOX:
+            GLRenderer_getParamsv(currentRenderer,pname,GL_INT,params);return;
         case GL_RED_BITS:case GL_GREEN_BITS:case GL_BLUE_BITS:case GL_ALPHA_BITS:
         case GL_DEPTH_BITS:case GL_STENCIL_BITS:{
             GLuint bound=currentRenderer->clientState.framebuffer[1];
@@ -530,6 +597,13 @@ API(void, glGetIntegerv, (GLenum pname, GLint* params)) {
             GLRenderer_restoreImmediateState(currentRenderer);
             glGetIntegerv(pname,params);return;
         case GL_PROGRAM_ERROR_POSITION_ARB: if (params) *params = -1; return;
+        case GL_BLEND: case GL_BLEND_SRC: case GL_BLEND_DST: case GL_DEPTH_TEST: case GL_DEPTH_FUNC:
+        case GL_DEPTH_WRITEMASK: case GL_DEPTH_CLEAR_VALUE: case GL_DEPTH_RANGE: case GL_CULL_FACE:
+        case GL_SCISSOR_TEST: case GL_STENCIL_TEST: case GL_STENCIL_FUNC: case GL_STENCIL_REF:
+        case GL_STENCIL_VALUE_MASK: case GL_STENCIL_WRITEMASK: case GL_STENCIL_FAIL:
+        case GL_STENCIL_PASS_DEPTH_FAIL: case GL_STENCIL_PASS_DEPTH_PASS: case GL_STENCIL_CLEAR_VALUE:
+        case GL_COLOR_CLEAR_VALUE: case GL_COLOR_WRITEMASK:
+            GLRenderer_getParamsv(currentRenderer,pname,GL_INT,params);return;
         default: glGetIntegerv(pname, params); return;
     }
 }
@@ -558,9 +632,15 @@ API(void,glGetBooleanv,(GLenum pname,GLboolean* params)){
     case GL_SECONDARY_COLOR_ARRAY:*params=currentRenderer->clientState.vao->attribs[SECONDARY_COLOR_ARRAY_INDEX].state!=0;return;
     case GL_PRIMITIVE_RESTART:*params=currentRenderer->state.primitiveRestart;return;
     case GL_PRIMITIVE_RESTART_FIXED_INDEX:*params=currentRenderer->state.primitiveRestartFixed;return;
-    case GL_VIEWPORT:case GL_SCISSOR_BOX:{
-        GLint v[4];glGetIntegerv(pname,v);v[1]=gd_clip_y(currentRenderer->clipHeight,v[1],v[3]);
-        for(int i=0;i<4;i++)params[i]=v[i]!=0;return;}
+    case GL_VIEWPORT:case GL_SCISSOR_BOX:
+        GLRenderer_getParamsv(currentRenderer,pname,GL_BOOL,params);return;
+    case GL_BLEND: case GL_BLEND_SRC: case GL_BLEND_DST: case GL_DEPTH_TEST: case GL_DEPTH_FUNC:
+        case GL_DEPTH_WRITEMASK: case GL_DEPTH_CLEAR_VALUE: case GL_DEPTH_RANGE: case GL_CULL_FACE:
+        case GL_SCISSOR_TEST: case GL_STENCIL_TEST: case GL_STENCIL_FUNC: case GL_STENCIL_REF:
+        case GL_STENCIL_VALUE_MASK: case GL_STENCIL_WRITEMASK: case GL_STENCIL_FAIL:
+        case GL_STENCIL_PASS_DEPTH_FAIL: case GL_STENCIL_PASS_DEPTH_PASS: case GL_STENCIL_CLEAR_VALUE:
+        case GL_COLOR_CLEAR_VALUE: case GL_COLOR_WRITEMASK:
+            GLRenderer_getParamsv(currentRenderer,pname,GL_BOOL,params);return;
     default:glGetBooleanv(pname,params);return;}
 }
 API(void, glGetFloatv, (GLenum pname, GLfloat* params)) {
@@ -585,9 +665,8 @@ API(void, glGetFloatv, (GLenum pname, GLfloat* params)) {
         case GL_CURRENT_SECONDARY_COLOR: case GL_CURRENT_FOG_COORDINATE:
         case GL_CURRENT_COLOR: case GL_CURRENT_NORMAL: case GL_CURRENT_TEXTURE_COORDS:
             GLRenderer_getParamsv(currentRenderer,pname,GL_FLOAT,params); return;
-        case GL_VIEWPORT:case GL_SCISSOR_BOX:{
-            GLint v[4];glGetIntegerv(pname,v);v[1]=gd_clip_y(currentRenderer->clipHeight,v[1],v[3]);
-            for(int i=0;i<4;i++)params[i]=(GLfloat)v[i];return;}
+        case GL_VIEWPORT:case GL_SCISSOR_BOX:
+            GLRenderer_getParamsv(currentRenderer,pname,GL_FLOAT,params);return;
         default: glGetFloatv(pname,params); return;
     }
 }

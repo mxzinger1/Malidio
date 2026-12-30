@@ -18,4 +18,6 @@ void gd_api_error_at(GLenum error, const char* operation);
 void gd_texture_storage_3d(GLenum,GLsizei,GLenum,GLsizei,GLsizei,GLsizei);
 void gd_compressed_image_3d(GLenum,GLint,GLenum,GLsizei,GLsizei,GLsizei,GLint,GLsizei,const void*);
 void gd_compressed_subimage_3d(GLenum,GLint,GLint,GLint,GLint,GLsizei,GLsizei,GLsizei,GLenum,GLsizei,const void*);
+void gd_cached_clear_depth(double);
+void gd_cached_depth_range(double,double);
 #endif

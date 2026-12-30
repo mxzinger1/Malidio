@@ -784,7 +784,7 @@ int gd_context_bind(GDContext* c,GDTarget* draw,GDTarget* read) {
             GLint savedDraw,savedRead;
             glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&savedDraw);
             glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&savedRead);
-            GLboolean scissor=glIsEnabled(GL_SCISSOR_TEST);
+            GLboolean scissor=GLRenderer_scissorEnabled(currentRenderer);
             if(scissor)glDisable(GL_SCISSOR_TEST);
             glBindFramebuffer(GL_READ_FRAMEBUFFER,source->fbo);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER,dv->fbo);
@@ -959,7 +959,7 @@ static bool resolve_direct_depth_msaa(int sx0,int sy0,int sx1,int sy1,
     if(!tmp){pthread_mutex_unlock(&runtime_mutex);return false;}
     GLenum prior=glGetError();
     if(prior&&!c->renderer.apiError)c->renderer.apiError=prior;
-    GLboolean scissor=glIsEnabled(GL_SCISSOR_TEST);
+    GLboolean scissor=GLRenderer_scissorEnabled(currentRenderer);
     if(scissor)glDisable(GL_SCISSOR_TEST);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER,tmp->fbo);
     GLint tmpDraw=GL_COLOR_ATTACHMENT0;
@@ -1075,7 +1075,7 @@ bool gd_context_resolve_direct_msaa(int sx0,int sy0,int sx1,int sy1,
     GLenum prior=glGetError();if(prior&&!c->renderer.apiError)c->renderer.apiError=prior;
     if(!c->resolveFbo)glGenFramebuffers(1,&c->resolveFbo);
     if(!c->resolveColor)glGenRenderbuffers(1,&c->resolveColor);
-    GLboolean scissor=glIsEnabled(GL_SCISSOR_TEST);
+    GLboolean scissor=GLRenderer_scissorEnabled(currentRenderer);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER,c->resolveFbo);
     GLenum result=GL_NO_ERROR;
     if(c->resolveWidth!=width||c->resolveHeight!=height||c->resolveFormat!=format){
@@ -1120,7 +1120,7 @@ int gd_context_copy_unflipped(GDTarget* target) {
     if(!src||!dst||!src->depth||!dst->depth||target->width!=c->draw->width||target->height!=c->draw->height)goto out;
     GLenum prior=glGetError();if(prior&&!c->renderer.apiError)c->renderer.apiError=prior;
     GLint draw=c->renderer.clientState.framebuffer[1],read=c->renderer.clientState.framebuffer[2];
-    GLboolean scissor=glIsEnabled(GL_SCISSOR_TEST);
+    GLboolean scissor=GLRenderer_scissorEnabled(currentRenderer);
     if(scissor)glDisable(GL_SCISSOR_TEST);
     glBindFramebuffer(GL_READ_FRAMEBUFFER,src->fbo);
     GLint oldRead;glGetIntegerv(GL_READ_BUFFER,&oldRead);glReadBuffer(GL_COLOR_ATTACHMENT0);
@@ -1155,7 +1155,7 @@ int gd_context_prepare_present(GDTarget* output) {
         goto out;
     GLint draw = c->renderer.clientState.framebuffer[1];
     GLint read = c->renderer.clientState.framebuffer[2];
-    GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    GLboolean scissor = GLRenderer_scissorEnabled(currentRenderer);
     if (scissor)
         glDisable(GL_SCISSOR_TEST);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, src->fbo);

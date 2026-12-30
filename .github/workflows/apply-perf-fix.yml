@@ -1,0 +1,50 @@
+name: apply-perf-fix
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch and push
+        run: |
+          python3 - <<'PY'
+          def patch(path, fn):
+              s = open(path).read()
+              s2 = fn(s)
+              assert s2 != s, path
+              open(path, "w").write(s2)
+
+          def fix_renderer(s):
+              def sub(old, new):
+                  nonlocal s
+                  assert s.count(old) == 1, old[:60]
+                  s = s.replace(old, new)
+              sub(
+                  "            GLVertexAttrib *old = &r->fastAttributes[loc];\n                        if (1) {\n                if (arrayBinding != buffer) {",
+                  "            GLVertexAttrib *old = &r->fastAttributes[loc];\n"
+                  "            if (r->fastGenerations[loc] != generation || old->boundArrayBuffer != buffer ||\n"
+                  "                old->pointer != ptr || old->size != a->size || old->type != a->type ||\n"
+                  "                old->normalized != a->normalized || old->integer != a->integer || old->stride != a->stride || old->separateBinding != a->separateBinding) {\n"
+                  "                if (arrayBinding != buffer) {",
+              )
+              sub(
+                  "    if (0 && quads && (!type || compact) && r->batchSmallUploads && r->streamDisabled &&\n        (client || first == 0) && bind_quad_indices(r, (unsigned)count)) {",
+                  "    if (quads && (!type || compact) && r->batchSmallUploads && r->streamDisabled &&\n        (client || first == 0) && bind_quad_indices(r, (unsigned)count)) {",
+              )
+              return s
+
+          def fix_matrix(s):
+              lines = s.splitlines(True)
+              keep = [l for l in lines if "AFTER %s v3=" not in l]
+              assert len(keep) == len(lines) - 1, (len(keep), len(lines))
+              return "".join(keep)
+
+          patch("src/gl_renderer.c", fix_renderer)
+          patch("src/direct_matrix.c", fix_matrix)
+          PY
+          git config user.name mxzinger1
+          git config user.email mxzinger@gmail.com
+          git commit -am "Restore attribute cache and quad fast path, drop stderr debug print"
+          git push

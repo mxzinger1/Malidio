@@ -1289,13 +1289,10 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
     r->legacyFastEnabled = enabled;
  if (quads && (!type || compact) && r->batchSmallUploads && r->streamDisabled &&
      (client || first == 0) && bind_quad_indices(r, (unsigned)count)) {
-            fprintf(stderr, "FAST_QUAD count=%d enabled=0x%x loc0=%d buf=%u size=%d stride=%d ptr=%p\n",
-            count, enabled, locations[POSITION_ARRAY_INDEX],
-            r->fastAttributes[0].boundArrayBuffer,
-            r->fastAttributes[0].size,
-            r->fastAttributes[0].stride,
-            r->fastAttributes[0].pointer);
- } else if (expandIndices) {
+             if (0 && quads && (!type || compact) && r->batchSmallUploads && r->streamDisabled &&
+     (client || first == 0) && bind_quad_indices(r, (unsigned)count)) {
+        glDrawElements(GL_TRIANGLES, count / 4 * 6, GL_UNSIGNED_INT, (const void *)0);
+    } else if (expandIndices) {
         size_t triIndices = quads ? (size_t)(count / 4) * 6
             : flatQuadStrip ? (size_t)((count - 2) / 2) * 6
             : (size_t)(count - 2) * 3;

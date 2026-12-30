@@ -464,6 +464,21 @@ void GLRenderer_profileReport(GLRenderer *r) {
          (unsigned long long)gd_diagUseProgram, (unsigned long long)gd_diagUniforms,
          (unsigned long long)gd_diagUniformResets);
     gd_diagUseProgram = gd_diagUniforms = gd_diagUniformResets = 0;
+    PLOG("GladioState fb=%u/%u display=%u clip=%d size=%dx%d vp=%d:%d,%d,%d,%d sc=%d:%d,%d,%d,%d depthTest=%d/%d depthMask=%d:%d depthFunc=0x%x/%d depthRange=%d:%.2f,%.2f colorMask=%d:%d%d%d%d clearColor=%d:%.2f,%.2f,%.2f,%.2f clearDepth=%d:%.3f blend=%d:%d scissorTest=%d:%d caps=0x%x/0x%x matrix=%u stacks=%d,%d,%d lighting=%d alphaTest=%d fog=%d legacyVAO=%d/%d program=%d:%u",
+         r->clientState.framebuffer[1], r->clientState.framebuffer[2],
+         r->displayBuffer, r->clipHeight, r->displaySize[0], r->displaySize[1],
+         r->vpKnown, r->vpCache[0], r->vpCache[1], r->vpCache[2], r->vpCache[3],
+         r->scissorKnown, r->scissorCache[0], r->scissorCache[1], r->scissorCache[2], r->scissorCache[3],
+         r->capabilitiesKnown, r->capabilitiesEnabled,
+         r->depthMaskKnown, r->depthMask, r->depthFuncKnown, r->depthFuncCache,
+         r->depthRangeKnown, r->depthRangeCache[0], r->depthRangeCache[1],
+         r->colorMaskKnown, r->colorMaskCache[0], r->colorMaskCache[1], r->colorMaskCache[2], r->colorMaskCache[3],
+         r->clearColorKnown, r->clearColorCache[0], r->clearColorCache[1], r->clearColorCache[2], r->clearColorCache[3],
+         r->clearDepthKnown, r->clearDepthCache,
+         r->blendEnabledKnown, r->blendEnabled, r->scissorTestKnown, r->scissorTest,
+         r->matrixIndex, r->matrixStack[0].count, r->matrixStack[1].count, r->matrixStack[2].count,
+         r->state.lighting, r->state.alphaTest.enabled, r->state.fog.enabled,
+         r->legacyFastVAO, r->legacyFastBound, r->programApplied, r->appliedProgram);
     memset(p, 0, sizeof(*p));
     static unsigned reportCount;
     const char* profileEnv = getenv("GLADIO_PROFILE");

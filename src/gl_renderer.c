@@ -428,7 +428,7 @@ void GLRenderer_profileReport(GLRenderer *r) {
     GDRenderProfile *p = &r->profile;
     if (!p->enabled)
         return;
-    const char *names[] = {"fast", "fallback", "modern", "immediate", "stream", "upload", "compile", "link", "finish", "framebuffer_bind", "framebuffer_blit", "readback", "index_scan", "diagnostic"};
+    const char *names[] = {"fast", "fallback", "modern", "immediate", "stream", "upload", "compile", "link", "finish", "framebuffer_bind", "framebuffer_blit", "readback", "index_scan", "diagnostic", "select", "setup", "attrib", "draw"};
     for (unsigned i = 0; i < GD_METRICS; i++) {
         GDMetric *m = &p->metric[i];
         if (!m->calls)
@@ -983,6 +983,7 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
                                r->state.fogCoordSource == GL_FOG_COORDINATE};
     GLint locations[VERTEX_ATTRIB_COUNT];
     unsigned numArrays=GENERIC_VERTEX_ARRAY_INDEX;
+    uint64_t selectStart=gd_profile_start(&r->profile);
     if(s->program){
         GLRenderer_bindProgram(r,s->program->id);
         ShaderConverter_updateBoundProgram();
@@ -1008,6 +1009,7 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
         if(!material)return reject_legacy(r,GD_MATERIAL);
         memcpy(locations,material->location.attributes,GENERIC_VERTEX_ARRAY_INDEX*sizeof(GLint));
     }
+    gd_profile_end(&r->profile,GD_SELECT,selectStart,0);
     bool client = false, hasVBO = false;
     const unsigned tex2dIdx = indexOfGLTarget(GL_TEXTURE_2D);
     for (unsigned i = 0; i < numArrays; i++) {
@@ -1248,6 +1250,7 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
     }
     /* Every upload route above leaves this stream bound. Avoid rebinding it
        immediately for the first attribute; VBO groups still select their own. */
+    uint64_t attribStart=gd_profile_start(&r->profile);
     GLuint arrayBinding = total ? vertexBuffer : UINT32_MAX;
     for (unsigned i = 0; i < numArrays; i++) {
         GLint loc = locations[i];
@@ -1324,6 +1327,8 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
         if (stale & 1)
             glDisableVertexAttribArray(i);
     r->legacyFastEnabled = enabled;
+    gd_profile_end(&r->profile,GD_ATTRIB,attribStart,0);
+    uint64_t drawStart=gd_profile_start(&r->profile);
     if (quads && (!type || compact) && r->batchSmallUploads && r->streamDisabled &&
         (client || first == 0) && bind_quad_indices(r, (unsigned)count)) {
         glDrawElements(GL_TRIANGLES, count / 4 * 6, GL_UNSIGNED_INT, (const void *)0);
@@ -1410,6 +1415,7 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
             glDrawElements(mode, count, type, indices);
     } else
         glDrawArrays(mode, client ? 0 : first, count);
+    gd_profile_end(&r->profile,GD_DRAW,drawStart,0);
     return true;
 }
 

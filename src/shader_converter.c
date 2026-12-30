@@ -3675,7 +3675,19 @@ void ShaderConverter_getProgramiv(GLuint target, GLenum pname, GLint* params) {
     }
 }
 
-void ShaderConverter_updateBoundProgram() {
+static bool gd_constant_attrib(GLint loc, const GLfloat value[4]) {
+    if (loc < 0 || loc >= 32)
+        return false;
+    GLRenderer* r = currentRenderer;
+    uint32_t bit = 1u << loc;
+    if ((r->fastConstantMask & bit) && memcmp(r->fastConstants[loc], value, 4 * sizeof(GLfloat)) == 0)
+        return false;
+    memcpy(r->fastConstants[loc], value, 4 * sizeof(GLfloat));
+    r->fastConstantMask |= bit;
+    return true;
+}
+
+static void updateBoundProgramImpl() {
     GLClientState* clientState = &currentRenderer->clientState;
     if (!clientState->program) {
         GLRenderer_useARBProgram(currentRenderer, true);
@@ -3688,17 +3700,22 @@ void ShaderConverter_updateBoundProgram() {
     GLint fog = program->location.attributes[FOG_COORD_ARRAY_INDEX];
     if (secondary >= 0 && !clientState->vao->attribs[SECONDARY_COLOR_ARRAY_INDEX].state) {
         GLRenderer_disableVertexAttribute(currentRenderer, secondary);
-        glVertexAttrib4fv(secondary, currentRenderer->state.secondaryColor);
+        if (gd_constant_attrib(secondary, currentRenderer->state.secondaryColor))
+            glVertexAttrib4fv(secondary, currentRenderer->state.secondaryColor);
     }
     if (fog >= 0 && !clientState->vao->attribs[FOG_COORD_ARRAY_INDEX].state) {
         GLRenderer_disableVertexAttribute(currentRenderer, fog);
-        glVertexAttrib4f(fog, currentRenderer->state.fogCoord, 0, 0, 1);
+        GLfloat fogValue[4] = {currentRenderer->state.fogCoord, 0, 0, 1};
+        if (gd_constant_attrib(fog, fogValue))
+            glVertexAttrib4fv(fog, fogValue);
     }
     if (program->hasBuiltinColor && program->location.attributes[COLOR_ARRAY_INDEX] != -1) {
         GLVertexAttrib* colorAttrib = &clientState->vao->attribs[COLOR_ARRAY_INDEX];
         if (!colorAttrib->state && !colorAttrib->boundArrayBuffer) {
             GLRenderer_disableVertexAttribute(currentRenderer, program->location.attributes[COLOR_ARRAY_INDEX]);
-            glVertexAttrib4fv(program->location.attributes[COLOR_ARRAY_INDEX], currentRenderer->state.color);
+            GLint colorLoc = program->location.attributes[COLOR_ARRAY_INDEX];
+            if (gd_constant_attrib(colorLoc, currentRenderer->state.color))
+                glVertexAttrib4fv(colorLoc, currentRenderer->state.color);
         }
     }
 
@@ -3713,8 +3730,9 @@ void ShaderConverter_updateBoundProgram() {
         GLfloat alphaFunc, alphaRef;
         GLfloat mv[16], p[16], tex[16], normal[9];
         GLfloat fogColor[4], fogD, fogS, fogE;
-        uint8_t lightValid, materialValid;
+        uint8_t lightValid, materialValid, lightRawValid;
         GLfloat lightState[MAX_LIGHTS][29];
+        GLfloat lightRaw[MAX_LIGHTS][21];
         GLfloat materialState[2][21];
     } UniformCache;
     static UniformCache caches[32];
@@ -3820,6 +3838,18 @@ void ShaderConverter_updateBoundProgram() {
             if (!active) continue;
 
             GLLight* light = &currentRenderer->lights[i];
+            GLfloat raw[21];
+            memcpy(raw + 0, light->ambient, 3 * sizeof(GLfloat));
+            memcpy(raw + 3, light->diffuse, 3 * sizeof(GLfloat));
+            memcpy(raw + 6, light->specular, 3 * sizeof(GLfloat));
+            memcpy(raw + 9, light->position, 4 * sizeof(GLfloat));
+            memcpy(raw + 13, light->attenuation, 3 * sizeof(GLfloat));
+            memcpy(raw + 16, light->spotCutoffExponent, 2 * sizeof(GLfloat));
+            memcpy(raw + 18, light->spotDirection, 3 * sizeof(GLfloat));
+            if ((c->lightRawValid & (1u << i)) && memcmp(c->lightRaw[i], raw, sizeof(raw)) == 0)
+                continue;
+            memcpy(c->lightRaw[i], raw, sizeof(raw));
+            c->lightRawValid |= (uint8_t)(1u << i);
             GLfloat state[29];
             memcpy(state + 0, light->ambient, 4 * sizeof(GLfloat));
             memcpy(state + 4, light->diffuse, 4 * sizeof(GLfloat));
@@ -3915,6 +3945,12 @@ void ShaderConverter_updateBoundProgram() {
     }
 }
 
+
+void ShaderConverter_updateBoundProgram() {
+    uint64_t profile = gd_profile_start(&currentRenderer->profile);
+    updateBoundProgramImpl();
+    gd_profile_end(&currentRenderer->profile, GD_SETUP, profile, 0);
+}
 
 void ShaderConverter_onDestroy(GLClientState* clientState) {
     for (int i = clientState->shaders->size-1; i >= 0; i--) {

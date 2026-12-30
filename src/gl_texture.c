@@ -35,11 +35,18 @@ void GLTexture_bind(GLenum target, GLuint id) {
     uint8_t idx = indexOfGLTarget(target);
     if (idx >= MAX_TEXTURE_TARGETS) return;
     uint8_t activeTexture = currentRenderer->clientState.activeTexture;
+    GLTexture* prev = currentRenderer->clientState.texture[activeTexture][idx];
     if (id == 0) {
+        if (!prev) return; /* already nothing bound on this unit and target */
         GLX_CONTEXT_LOCK();
         currentRenderer->clientState.texture[activeTexture][idx] = NULL;
         GLX_CONTEXT_UNLOCK();
         glBindTexture(target, 0);
+        return;
+    }
+    /* TBDR: binding the texture that is already bound is pure driver overhead. */
+    if (prev && prev->name == id && prev->type == target &&
+        prev->logicalTarget == logicalTarget && prev->normalizeCoords == isTextureRect) {
         return;
     }
     GLX_CONTEXT_LOCK();
@@ -57,6 +64,7 @@ void GLTexture_bind(GLenum target, GLuint id) {
 
 void GLTexture_setActiveUnit(GLenum unit) {
     uint8_t idx = (uint8_t)(unit - GL_TEXTURE0);
+    if (currentRenderer->clientState.activeTexture == idx) return;
     currentRenderer->clientState.activeTexture = idx;
     glActiveTexture(unit);
 }

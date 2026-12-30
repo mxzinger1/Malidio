@@ -58,6 +58,7 @@ typedef struct GLRaster {
     float position[4];
     float pixelZoom[2];
     GLuint textureId;
+    GLint textureWidth, textureHeight, textureFormat;
 
     struct {
         ArrayBuffer vertices;

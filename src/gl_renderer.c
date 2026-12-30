@@ -2487,7 +2487,17 @@ void GLRenderer_drawPixels(GLRenderer* renderer, GLsizei width, GLsizei height, 
 
     GLRaster* raster = renderer->raster;
     glBindTexture(GL_TEXTURE_2D, raster->textureId);
-    glTexImage2D(GL_TEXTURE_2D, 0, internalformat, width, height, 0, format, type, pixels);
+    /* TBDR: reallocate the raster texture only when its shape or format changes.
+       A fresh glTexImage2D every glDrawPixels throws away the tile memory. */
+    if (raster->textureWidth != width || raster->textureHeight != height ||
+        raster->textureFormat != internalformat) {
+        glTexImage2D(GL_TEXTURE_2D, 0, internalformat, width, height, 0, format, type, pixels);
+        raster->textureWidth = width;
+        raster->textureHeight = height;
+        raster->textureFormat = internalformat;
+    } else {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, format, type, pixels);
+    }
 
     ArrayBuffer_rewind(&raster->quad.vertices);
     ArrayBuffer_rewind(&raster->quad.texCoords);

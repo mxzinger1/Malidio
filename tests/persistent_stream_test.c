@@ -32,8 +32,12 @@ static void* GL_APIENTRY map_range(GLenum target, GLintptr offset, GLsizeiptr si
 }
 static GLboolean GL_APIENTRY unmap(GLenum target) { assert(bound==8); ++unmaps; return GL_TRUE; }
 static void GL_APIENTRY buffer_data(GLenum target, GLsizeiptr size, const void* data, GLenum usage) {
-    assert(bound==7 && size<=sizeof(payload) && usage==GL_STREAM_DRAW);
-    if (data && size > 0) memcpy(payload,data,size);
+    assert(bound==7 && usage==GL_STREAM_DRAW);
+    if (data && size > 0) memcpy(payload,data,size <= sizeof(payload) ? size : sizeof(payload));
+}
+static void GL_APIENTRY buffer_sub_data(GLenum target, GLintptr offset, GLsizeiptr size, const void* data) {
+    assert(bound==7 && data && size > 0);
+    if (size <= sizeof(payload)) memcpy(payload,data,size);
     ++writes;
 }
 static GLsync GL_APIENTRY fence(GLenum condition, GLbitfield flags) {
@@ -55,6 +59,7 @@ static GDProc resolve(const char* name, void* user) {
     RESOLVE(glMapBufferRange,map_range);
     RESOLVE(glUnmapBuffer,unmap);
     RESOLVE(glBufferData,buffer_data);
+    RESOLVE(glBufferSubData,buffer_sub_data);
     RESOLVE(glFenceSync,fence);
     RESOLVE(glClientWaitSync,wait_sync);
     RESOLVE(glDeleteSync,delete_sync);

@@ -1,6 +1,7 @@
 #include "shader_material.h"
 #include "shader_converter.h"
 #include "gl_renderer.h"
+extern unsigned gd_diagUseProgram, gd_diagUniforms, gd_diagUniformResets;
 
 #if DEBUG_MODE
 #include "debug_utils.h"
@@ -869,16 +870,16 @@ void ShaderMaterial_updateUniforms(ShaderMaterial* material, GLRenderer* rendere
             : GLRenderer_getMatrixFromStack(renderer, MODEL_VIEW_MATRIX_INDEX);
         const float* proj=GLRenderer_getMatrixFromStack(renderer, PROJECTION_MATRIX_INDEX);
         if(fixed_uniform_changed(material,0,mv,16*sizeof(float),cache))
-            glUniformMatrix4fv(material->location.modelViewMatrix,1,GL_FALSE,mv);
+            (++gd_diagUniforms, glUniformMatrix4fv(material->location.modelViewMatrix,1,GL_FALSE,mv));
         if(fixed_uniform_changed(material,1,proj,16*sizeof(float),cache))
-            glUniformMatrix4fv(material->location.projectionMatrix,1,GL_FALSE,proj);
+            (++gd_diagUniforms, glUniformMatrix4fv(material->location.projectionMatrix,1,GL_FALSE,proj));
     }
 
     if (options->numTextures >= 1) {
         if (!options->vertexProgram) {
             const float* tex=GLRenderer_getMatrixFromStack(renderer,TEXTURE_MATRIX_INDEX);
             if(fixed_uniform_changed(material,2,tex,16*sizeof(float),cache))
-                glUniformMatrix4fv(material->location.textureMatrix,1,GL_FALSE,tex);
+                (++gd_diagUniforms, glUniformMatrix4fv(material->location.textureMatrix,1,GL_FALSE,tex));
         }
 
                 for (int i = 0; i < MAX_TEXTURES; i++) {
@@ -886,7 +887,7 @@ void ShaderMaterial_updateUniforms(ShaderMaterial* material, GLRenderer* rendere
             if (!renderer->state.enabledTextures[i]) {
                 uint32_t zero = 0;
                 if (!fixed_uniform_changed(material, 3 + i, &zero, sizeof(zero), cache)) continue;
-                glUniform1i(material->location.texEnv[i][0], 0);
+                (++gd_diagUniforms, glUniform1i(material->location.texEnv[i][0], 0));
                 continue;
             }
             GLTexture* texture = renderer->clientState.texture[i][indexOfGLTarget((options->cubeMask&(1u<<i))?GL_TEXTURE_CUBE_MAP:GL_TEXTURE_2D)];
@@ -896,34 +897,34 @@ void ShaderMaterial_updateUniforms(ShaderMaterial* material, GLRenderer* rendere
             snapshot.enabled=renderer->state.enabledTextures[i];
             snapshot.alpha=texture&&texture->originFormat==GL_ALPHA;
             if(!fixed_uniform_changed(material,3+i,&snapshot,sizeof(snapshot),cache))continue;
-            glUniform1i(material->location.texture[i], i);
+            (++gd_diagUniforms, glUniform1i(material->location.texture[i], i));
             if (snapshot.alpha) {
-                glUniform1i(material->location.texEnv[i][0], renderer->state.enabledTextures[i] ? GL_COMBINE : 0);
-                glUniform2i(material->location.texEnv[i][2], GL_REPLACE, renderer->state.texEnv[i].mode);
-                glUniform4i(material->location.texEnv[i][4], GL_PREVIOUS, GL_PREVIOUS, GL_TEXTURE, GL_PREVIOUS);
-                glUniform4i(material->location.texEnv[i][5], GL_SRC_COLOR, GL_SRC_COLOR, GL_SRC_ALPHA, GL_SRC_ALPHA);
-                glUniform2i(material->location.texEnv[i][7], GL_CONSTANT, GL_CONSTANT);
-                glUniform2i(material->location.texEnv[i][8], GL_SRC_ALPHA, GL_SRC_ALPHA);
+                (++gd_diagUniforms, glUniform1i(material->location.texEnv[i][0], renderer->state.enabledTextures[i] ? GL_COMBINE : 0));
+                (++gd_diagUniforms, glUniform2i(material->location.texEnv[i][2], GL_REPLACE, renderer->state.texEnv[i].mode));
+                (++gd_diagUniforms, glUniform4i(material->location.texEnv[i][4], GL_PREVIOUS, GL_PREVIOUS, GL_TEXTURE, GL_PREVIOUS));
+                (++gd_diagUniforms, glUniform4i(material->location.texEnv[i][5], GL_SRC_COLOR, GL_SRC_COLOR, GL_SRC_ALPHA, GL_SRC_ALPHA));
+                (++gd_diagUniforms, glUniform2i(material->location.texEnv[i][7], GL_CONSTANT, GL_CONSTANT));
+                (++gd_diagUniforms, glUniform2i(material->location.texEnv[i][8], GL_SRC_ALPHA, GL_SRC_ALPHA));
             }
                 else {
-                    glUniform1i(material->location.texEnv[i][0], renderer->state.enabledTextures[i] ? renderer->state.texEnv[i].mode : 0);
-                    glUniform2iv(material->location.texEnv[i][2], 1, renderer->state.texEnv[i].combineRGBA);
-                    glUniform4iv(material->location.texEnv[i][4], 1, renderer->state.texEnv[i].sourceRGBA);
-                    glUniform4iv(material->location.texEnv[i][5], 1, renderer->state.texEnv[i].operandRGBA);
-                    glUniform2iv(material->location.texEnv[i][7], 1, renderer->state.texEnv[i].sourceRGBA2);
-                    glUniform2iv(material->location.texEnv[i][8], 1, renderer->state.texEnv[i].operandRGBA2);
+                    (++gd_diagUniforms, glUniform1i(material->location.texEnv[i][0], renderer->state.enabledTextures[i] ? renderer->state.texEnv[i].mode : 0));
+                    (++gd_diagUniforms, glUniform2iv(material->location.texEnv[i][2], 1, renderer->state.texEnv[i].combineRGBA));
+                    (++gd_diagUniforms, glUniform4iv(material->location.texEnv[i][4], 1, renderer->state.texEnv[i].sourceRGBA));
+                    (++gd_diagUniforms, glUniform4iv(material->location.texEnv[i][5], 1, renderer->state.texEnv[i].operandRGBA));
+                    (++gd_diagUniforms, glUniform2iv(material->location.texEnv[i][7], 1, renderer->state.texEnv[i].sourceRGBA2));
+                    (++gd_diagUniforms, glUniform2iv(material->location.texEnv[i][8], 1, renderer->state.texEnv[i].operandRGBA2));
                 }
 
-                glUniform4fv(material->location.texEnv[i][1], 1, renderer->state.texEnv[i].color);
-                glUniform2fv(material->location.texEnv[i][3], 1, renderer->state.texEnv[i].rgbaScale);
-                glUniform1f(material->location.texEnv[i][6], renderer->state.texEnv[i].lodBias);
+                (++gd_diagUniforms, glUniform4fv(material->location.texEnv[i][1], 1, renderer->state.texEnv[i].color));
+                (++gd_diagUniforms, glUniform2fv(material->location.texEnv[i][3], 1, renderer->state.texEnv[i].rgbaScale));
+                (++gd_diagUniforms, glUniform1f(material->location.texEnv[i][6], renderer->state.texEnv[i].lodBias));
             }
         }
 
     if (options->alphaTest) {
         GLfloat alpha[]={renderer->state.alphaTest.enabled ? renderer->state.alphaTest.func : GL_ALWAYS,renderer->state.alphaTest.ref};
         if(fixed_uniform_changed(material,3+MAX_TEXTURES,alpha,sizeof(alpha),cache))
-            glUniform2f(material->location.alphaTest,alpha[0],alpha[1]);
+            (++gd_diagUniforms, glUniform2f(material->location.alphaTest,alpha[0],alpha[1]));
     }
 
     if (options->fog) {
@@ -934,9 +935,9 @@ void ShaderMaterial_updateUniforms(ShaderMaterial* material, GLRenderer* rendere
         fog[6] = renderer->state.fog.end;
         fog[7] = renderer->state.fog.mode;
         if (fixed_uniform_changed(material, 4 + MAX_TEXTURES, fog, sizeof(fog), cache)) {
-            glUniform4fv(material->location.fog[0], 1, fog);
+            (++gd_diagUniforms, glUniform4fv(material->location.fog[0], 1, fog));
             for (int i = 1; i < 5; ++i)
-                glUniform1f(material->location.fog[i], fog[3+i]);
+                (++gd_diagUniforms, glUniform1f(material->location.fog[i], fog[3+i]));
         }
     }
 
@@ -945,16 +946,16 @@ void ShaderMaterial_updateUniforms(ShaderMaterial* material, GLRenderer* rendere
         if(fixed_uniform_changed(material,3+MAX_TEXTURES+2,mv,16*sizeof(float),true)) {
             float inverse[16],normal[9];mat4_inverse(inverse,(float*)mv);
             for(int col=0;col<3;col++)for(int row=0;row<3;row++)normal[col*3+row]=inverse[row*4+col];
-            glUniformMatrix3fv(material->location.texgenNormal,1,GL_FALSE,normal);
+            (++gd_diagUniforms, glUniformMatrix3fv(material->location.texgenNormal,1,GL_FALSE,normal));
         }
         _Static_assert(sizeof(GLTexGen)<=160,"TexGen snapshot capacity");
         for(unsigned i=0;i<options->numTextures;i++) {
             GLTexGen* gen=&renderer->state.texGen[i];
             if((material->texgenValid&(1u<<i))&&!memcmp(material->texgenState[i],gen,sizeof(*gen)))continue;
             GLint mode[4];for(unsigned c=0;c<4;c++)mode[c]=(gen->enabled&(1u<<c))?gen->mode[c]:0;
-            glUniform4iv(material->location.texgenMode[i],1,mode);
-            glUniformMatrix4fv(material->location.texgenObject[i],1,GL_FALSE,gen->objectPlane);
-            glUniformMatrix4fv(material->location.texgenEye[i],1,GL_FALSE,gen->eyePlane);
+            (++gd_diagUniforms, glUniform4iv(material->location.texgenMode[i],1,mode));
+            (++gd_diagUniforms, glUniformMatrix4fv(material->location.texgenObject[i],1,GL_FALSE,gen->objectPlane));
+            (++gd_diagUniforms, glUniformMatrix4fv(material->location.texgenEye[i],1,GL_FALSE,gen->eyePlane));
             memcpy(material->texgenState[i],gen,sizeof(*gen));material->texgenValid|=1u<<i;
         }
     }

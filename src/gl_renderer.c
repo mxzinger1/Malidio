@@ -23,6 +23,7 @@ static FILE* diag_file(void) {
 #define PLOG(...) do { println(__VA_ARGS__); FILE* df = diag_file(); if (df) { fprintf(df, __VA_ARGS__); fputc('\n', df); fflush(df); } } while (0)
 
 _Thread_local GLRenderer* currentRenderer = NULL;
+unsigned gd_diagUseProgram, gd_diagUniforms, gd_diagUniformResets;
 
 static void initRaster(GLRenderer* renderer) {
     if (renderer->raster) return;
@@ -403,6 +404,7 @@ GDStreamUpload GLRenderer_stream(GLRenderer *r, GLenum target, unsigned slot, si
 }
 void GLRenderer_bindProgram(GLRenderer *r, GLuint program) {
     if (!r->programApplied || r->appliedProgram != program) {
+        ++gd_diagUseProgram;
         glUseProgram(program);
         r->appliedProgram = program;
         r->programApplied = true;
@@ -458,6 +460,10 @@ void GLRenderer_profileReport(GLRenderer *r) {
     if(p->dsaOps || p->dsaRestores)
         PLOG("GladioDSA named_ops=%llu binding_restores=%llu reused_selections=%llu",
                 (unsigned long long)p->dsaOps,(unsigned long long)p->dsaRestores,(unsigned long long)p->dsaReused);
+    PLOG("GladioDiagCounts use_program=%llu uniforms=%llu uniform_resets=%llu",
+         (unsigned long long)gd_diagUseProgram, (unsigned long long)gd_diagUniforms,
+         (unsigned long long)gd_diagUniformResets);
+    gd_diagUseProgram = gd_diagUniforms = gd_diagUniformResets = 0;
     memset(p, 0, sizeof(*p));
     static unsigned reportCount;
     if (getenv("GLADIO_PROFILE") || ++reportCount < 5) {

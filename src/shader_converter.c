@@ -4,6 +4,7 @@
 #include "gl_context.h"
 #include "shader_preprocess.h"
 #include "gl_renderer.h"
+extern unsigned gd_diagUseProgram, gd_diagUniforms, gd_diagUniformResets;
 
 #if DEBUG_MODE
 #include "debug_utils.h"
@@ -3717,6 +3718,7 @@ void ShaderConverter_updateBoundProgram() {
     if (cachedProgramId != program->id || cachedEpoch != gd_uniformCacheEpoch) {
         cachedProgramId = program->id;
         cachedEpoch = gd_uniformCacheEpoch;
+        ++gd_diagUniformResets;
         hasAlphaTest = false;
         hasMV = false;
         hasP = false;
@@ -3733,7 +3735,7 @@ void ShaderConverter_updateBoundProgram() {
             cachedAlphaFunc = func;
             cachedAlphaRef = ref;
             hasAlphaTest = true;
-            glUniform2f(program->location.alphaTest, func, ref);
+            (++gd_diagUniforms, glUniform2f(program->location.alphaTest, func, ref));
         }
     }
 
@@ -3763,15 +3765,15 @@ void ShaderConverter_updateBoundProgram() {
     }
 
     if (program->location.modelViewMatrix != -1 && mvDirty) {
-        glUniformMatrix4fv(program->location.modelViewMatrix, 1, GL_FALSE, mv);
+        (++gd_diagUniforms, glUniformMatrix4fv(program->location.modelViewMatrix, 1, GL_FALSE, mv));
     }
     if (program->location.projectionMatrix != -1 && pDirty) {
-        glUniformMatrix4fv(program->location.projectionMatrix, 1, GL_FALSE, p);
+        (++gd_diagUniforms, glUniformMatrix4fv(program->location.projectionMatrix, 1, GL_FALSE, p));
     }
     if (program->location.modelViewProjectionMatrix != -1 && (!hasMVP || mvDirty || pDirty)) {
         float mvp[16];
         mat4_multiply(mvp, p, mv);
-        glUniformMatrix4fv(program->location.modelViewProjectionMatrix, 1, GL_FALSE, mvp);
+        (++gd_diagUniforms, glUniformMatrix4fv(program->location.modelViewProjectionMatrix, 1, GL_FALSE, mvp));
         hasMVP = true;
     }
 
@@ -3789,7 +3791,7 @@ void ShaderConverter_updateBoundProgram() {
             hasTex = true;
             for (int i = 0; i < MAX_TEXTURES; i++) {
                 if (program->location.textureMatrix[i] != -1) {
-                    glUniformMatrix4fv(program->location.textureMatrix[i], 1, GL_FALSE, tex);
+                    (++gd_diagUniforms, glUniformMatrix4fv(program->location.textureMatrix[i], 1, GL_FALSE, tex));
                 }
             }
         }
@@ -3807,7 +3809,7 @@ void ShaderConverter_updateBoundProgram() {
         if (!hasNormal || memcmp(cachedNormal, normal, sizeof(cachedNormal)) != 0) {
             memcpy(cachedNormal, normal, sizeof(cachedNormal));
             hasNormal = true;
-            glUniformMatrix3fv(program->location.normalMatrix, 1, GL_FALSE, normal);
+            (++gd_diagUniforms, glUniformMatrix3fv(program->location.normalMatrix, 1, GL_FALSE, normal));
         }
     }
 
@@ -3820,10 +3822,10 @@ void ShaderConverter_updateBoundProgram() {
             if (!active) continue;
 
             GLLight* light = &currentRenderer->lights[i];
-            glUniform4fv(loc[0], 1, light->ambient);
-            glUniform4fv(loc[1], 1, light->diffuse);
-            glUniform4fv(loc[2], 1, light->specular);
-            glUniform4fv(loc[3], 1, light->position);
+            (++gd_diagUniforms, glUniform4fv(loc[0], 1, light->ambient));
+            (++gd_diagUniforms, glUniform4fv(loc[1], 1, light->diffuse));
+            (++gd_diagUniforms, glUniform4fv(loc[2], 1, light->specular));
+            (++gd_diagUniforms, glUniform4fv(loc[3], 1, light->position));
             if (loc[4] >= 0) {
                 float half[4] = {light->position[0], light->position[1], light->position[2], 0.0f};
                 float length = sqrtf(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
@@ -3837,14 +3839,14 @@ void ShaderConverter_updateBoundProgram() {
                     float inv = 1.0f / length;
                     half[0] *= inv; half[1] *= inv; half[2] *= inv;
                 }
-                glUniform4fv(loc[4], 1, half);
+                (++gd_diagUniforms, glUniform4fv(loc[4], 1, half));
             }
-            glUniform3fv(loc[5], 1, light->spotDirection);
-            glUniform1f(loc[6], light->spotCutoffExponent[1]);
-            glUniform1f(loc[7], light->spotCutoffExponent[0] * (180.0f / 3.14159265358979323846f));
-            glUniform1f(loc[8], cosf(light->spotCutoffExponent[0]));
+            (++gd_diagUniforms, glUniform3fv(loc[5], 1, light->spotDirection));
+            (++gd_diagUniforms, glUniform1f(loc[6], light->spotCutoffExponent[1]));
+            (++gd_diagUniforms, glUniform1f(loc[7], light->spotCutoffExponent[0] * (180.0f / 3.14159265358979323846f)));
+            (++gd_diagUniforms, glUniform1f(loc[8], cosf(light->spotCutoffExponent[0])));
             for (int j = 0; j < 3; j++)
-                glUniform1f(loc[9 + j], light->attenuation[j]);
+                (++gd_diagUniforms, glUniform1f(loc[9 + j], light->attenuation[j]));
         }
     }
 
@@ -3857,13 +3859,13 @@ void ShaderConverter_updateBoundProgram() {
             if (!active) continue;
 
             GLMaterial* material = &currentRenderer->materials[i];
-            glUniform4fv(loc[0], 1, material->emission);
-            glUniform4fv(loc[1], 1, material->ambient);
-            glUniform4fv(loc[2], 1, material->diffuse);
+            (++gd_diagUniforms, glUniform4fv(loc[0], 1, material->emission));
+            (++gd_diagUniforms, glUniform4fv(loc[1], 1, material->ambient));
+            (++gd_diagUniforms, glUniform4fv(loc[2], 1, material->diffuse));
             float specular[4] = {material->specular[0], material->specular[1],
                                  material->specular[2], material->specularAlpha};
-            glUniform4fv(loc[3], 1, specular);
-            glUniform1f(loc[4], material->specular[3]);
+            (++gd_diagUniforms, glUniform4fv(loc[3], 1, specular));
+            (++gd_diagUniforms, glUniform1f(loc[4], material->specular[3]));
         }
     }
 
@@ -3880,13 +3882,13 @@ void ShaderConverter_updateBoundProgram() {
             cachedFogE = fe;
             hasFog = true;
 
-            glUniform4fv(program->location.fog[0], 1, fc);
-            glUniform1f(program->location.fog[1], fd);
-            glUniform1f(program->location.fog[2], fs);
-            glUniform1f(program->location.fog[3], fe);
+            (++gd_diagUniforms, glUniform4fv(program->location.fog[0], 1, fc));
+            (++gd_diagUniforms, glUniform1f(program->location.fog[1], fd));
+            (++gd_diagUniforms, glUniform1f(program->location.fog[2], fs));
+            (++gd_diagUniforms, glUniform1f(program->location.fog[3], fe));
             float range = fe - fs;
             float scale = (range != 0.0f) ? (1.0f / range) : 0.0f;
-            glUniform1f(program->location.fog[4], scale);
+            (++gd_diagUniforms, glUniform1f(program->location.fog[4], scale));
         }
     }
 }

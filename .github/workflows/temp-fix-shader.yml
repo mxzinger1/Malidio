@@ -1,0 +1,27 @@
+name: temp-fix-shader
+on: push
+permissions:
+  contents: write
+jobs:
+  fix:
+    if: contains(github.event.head_commit.message, 'temp: apply shader fix')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply shader converter fix
+        run: |
+          python3 - <<'PY'
+          p = "src/shader_converter.c"
+          s = open(p).read()
+          h = "void ShaderConverter_updateBoundProgram() {\n"
+          i1 = s.find(h)
+          i2 = s.find(h, i1 + 1)
+          assert i1 > 0 and i2 > i1
+          s = s[:i1] + s[i2:]
+          assert s.count(h) == 1
+          open(p, "w").write(s)
+          PY
+          git config user.name mxzinger1
+          git config user.email mxzinger@gmail.com
+          git commit -am "Fix duplicated ShaderConverter_updateBoundProgram header breaking build"
+          git push

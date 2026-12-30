@@ -1,0 +1,45 @@
+name: apply-shader-fix
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch and push
+        run: |
+          python3 - <<'PY'
+          p = "src/shader_converter.c"
+          s = open(p).read()
+
+          def sub(old, new):
+              global s
+              assert s.count(old) == 1, old
+              s = s.replace(old, new)
+
+          sub(
+              "static void linkShaderProgram(ShaderProgram* program) {",
+              "/* Bumped whenever a program is (re)linked: linking resets every uniform value,\n"
+              "   so the builtin uniform cache must not skip uploads on stale values. */\n"
+              "static unsigned gd_uniformCacheEpoch = 0;\n\n"
+              "static void linkShaderProgram(ShaderProgram* program) {",
+          )
+          sub(
+              "    memset(&program->location,0xff,sizeof(program->location));",
+              "    memset(&program->location,0xff,sizeof(program->location));\n    gd_uniformCacheEpoch++;\n",
+          )
+          sub(
+              "    static GLuint cachedProgramId = 0;\n    static bool hasAlphaTest = false;",
+              "    static GLuint cachedProgramId = 0;\n    static unsigned cachedEpoch = 0;\n    static bool hasAlphaTest = false;",
+          )
+          sub(
+              "    if (cachedProgramId != program->id) {\n        cachedProgramId = program->id;\n        hasAlphaTest = false;",
+              "    if (cachedProgramId != program->id || cachedEpoch != gd_uniformCacheEpoch) {\n        cachedProgramId = program->id;\n        cachedEpoch = gd_uniformCacheEpoch;\n        hasAlphaTest = false;",
+          )
+          open(p, "w").write(s)
+          PY
+          git config user.name mxzinger1
+          git config user.email mxzinger@gmail.com
+          git commit -am "Invalidate builtin uniform cache when a program is relinked"
+          git push

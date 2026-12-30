@@ -1,0 +1,13 @@
+diff --git a/src/direct_runtime.c b/src/direct_runtime.c
+index 884f5fe..9b33e03 100644
+--- a/src/direct_runtime.c
++++ b/src/direct_runtime.c
+@@ -134,7 +134,7 @@ static const char* local_library(const char* const* names, char* out, size_t out
+         out[dir] = '/';
+         memcpy(out + dir + 1, names[i], n + 1);
+         FILE* f = fopen(out, "r");
+-        if (f) { fclose(f); return out; }
++        if (f) { fclose(f); setenv("PAN_EXPERIMENTAL_KBASE_GL", "1", 0); return out; }
+     }
+     return NULL;
+ }

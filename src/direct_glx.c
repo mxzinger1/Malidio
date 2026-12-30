@@ -653,6 +653,10 @@ static int swap_buffers(Display* dpy, GLXDrawable id, bool finish, bool front) {
     profile_swap_stage(p,stages,SWAP_ROTATE,stage_start);
     uint32_t serial = ++p->serial;
     stage_start=p->profile?profile_time():0;
+    /* Present the newest frame as soon as it is ready. Asking the server to
+       wait for a target refresh makes fps step in whole refresh counts (60/n)
+       and adds up to one refresh of delay on every frame. */
+    const int pace = 0;
     if (use_dx) {
         if (!gd_displayx_present(p->dx, p->dxSwapchainId, currentSlot, ++p->dxPresentId, fence_fd)) {
             dx_disable(p);
@@ -661,7 +665,7 @@ static int swap_buffers(Display* dpy, GLXDrawable id, bool finish, bool front) {
         }
         fence_fd = -1;
     } else if (use_x11_fd && fence_fd >= 0) {
-        if (!gd_wire_present_fd(p->wire, p->window, frame->pixmap, serial, p->interval, fence_fd)) {
+        if (!gd_wire_present_fd(p->wire, p->window, frame->pixmap, serial, pace, fence_fd)) {
             p->nextSlot = next;
             goto out;
         }
@@ -670,16 +674,16 @@ static int swap_buffers(Display* dpy, GLXDrawable id, bool finish, bool front) {
         /* Queue consecutive MSC targets without synchronously awaiting each
            CompleteNotify. Present Idle and the three export slots bound reuse. */
         uint64_t presentBase=p->msc>p->queuedMsc?p->msc:p->queuedMsc;
-        if(p->interval && presentBase>UINT64_MAX-(unsigned)p->interval) {
+        if(pace && presentBase>UINT64_MAX-(unsigned)pace) {
             if (fence_fd >= 0) close(fence_fd);
             gd_present_destroy_fence(gpu_fence);goto out;
         }
-        if (!gd_wire_present(p->wire, p->window, frame->pixmap, serial, p->interval, presentBase, frame->waitFence,
+        if (!gd_wire_present(p->wire, p->window, frame->pixmap, serial, pace, presentBase, frame->waitFence,
                              gpu_fence)){
             p->nextSlot=next;
             goto out;
         }
-        if(p->interval)p->queuedMsc=presentBase+(unsigned)p->interval;
+        if(pace)p->queuedMsc=presentBase+(unsigned)pace;
     }
 
     profile_swap_stage(p,stages,SWAP_PRESENT,stage_start);

@@ -114,16 +114,16 @@ int main(void) {
     assert(!GLRenderer_stream(&r,GL_ARRAY_BUFFER,1,16,data).offset&&r.bufferIds[1]==7);
     assert(r.persistent[1].disabled&&r.profile.persistentFailures==1&&deletes==2);
     unsigned before=stores;
-    assert(!GLRenderer_stream(&r,GL_ARRAY_BUFFER,1,16,data).offset&&stores==before);
+    assert(GLRenderer_stream(&r,GL_ARRAY_BUFFER,1,16,data).buffer==7&&stores==before);
     GLRenderer_destroyPersistentStreams(&r);failMap=false;
     /* A failed fence or wait must never authorize a page reuse. */
     init(&r);failFence=true;
     for(unsigned i=0;i<perPage;i++)GLRenderer_stream(&r,GL_ARRAY_BUFFER,1,sizeof(data),data);
-    assert(!GLRenderer_stream(&r,GL_ARRAY_BUFFER,1,16,data).offset&&r.bufferIds[1]==7&&r.persistent[1].disabled);
+    assert(GLRenderer_stream(&r,GL_ARRAY_BUFFER,1,16,data).buffer==7&&r.bufferIds[1]==7&&r.persistent[1].disabled);
     GLRenderer_destroyPersistentStreams(&r);failFence=false;
     init(&r);failWait=true;
     for(unsigned i=0;i<totalChunks;i++)GLRenderer_stream(&r,GL_ARRAY_BUFFER,1,sizeof(data),data);
-    assert(!GLRenderer_stream(&r,GL_ARRAY_BUFFER,1,16,data).offset&&r.bufferIds[1]==7&&r.persistent[1].disabled);
+    assert(GLRenderer_stream(&r,GL_ARRAY_BUFFER,1,16,data).buffer==7&&r.bufferIds[1]==7&&r.persistent[1].disabled);
     GLRenderer_destroyPersistentStreams(&r);
     return 0;
 }

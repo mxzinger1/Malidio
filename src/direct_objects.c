@@ -1003,20 +1003,13 @@ API(void,glBindFramebuffer,(GLenum target,GLuint id)){
     GLClientState* s=&currentRenderer->clientState;
     GLuint draw=id?id:gd_default_framebuffer(GL_DRAW_FRAMEBUFFER);
     GLuint read=id?id:gd_default_framebuffer(GL_READ_FRAMEBUFFER);
-    bool changed=false;
     if(target==GL_FRAMEBUFFER && draw==read){
-        if(s->framebuffer[1]!=draw||s->framebuffer[2]!=read){
-            glBindFramebuffer(GL_FRAMEBUFFER,draw);s->framebuffer[0]=s->framebuffer[1]=s->framebuffer[2]=draw;changed=true;
-        }
+        glBindFramebuffer(GL_FRAMEBUFFER,draw);s->framebuffer[0]=s->framebuffer[1]=s->framebuffer[2]=draw;
     }else{
-        if(target==GL_FRAMEBUFFER||target==GL_DRAW_FRAMEBUFFER){
-            if(s->framebuffer[1]!=draw){glBindFramebuffer(GL_DRAW_FRAMEBUFFER,draw);s->framebuffer[0]=s->framebuffer[1]=draw;changed=true;}
-        }
-        if(target==GL_FRAMEBUFFER||target==GL_READ_FRAMEBUFFER){
-            if(s->framebuffer[2]!=read){glBindFramebuffer(GL_READ_FRAMEBUFFER,read);s->framebuffer[2]=read;changed=true;}
-        }
+        if(target==GL_FRAMEBUFFER||target==GL_DRAW_FRAMEBUFFER){glBindFramebuffer(GL_DRAW_FRAMEBUFFER,draw);s->framebuffer[0]=s->framebuffer[1]=draw;}
+        if(target==GL_FRAMEBUFFER||target==GL_READ_FRAMEBUFFER){glBindFramebuffer(GL_READ_FRAMEBUFFER,read);s->framebuffer[2]=read;}
     }
-    if(changed)gd_context_update_clip();
+    gd_context_update_clip();
     gd_profile_end(&currentRenderer->profile,GD_FRAMEBUFFER_BIND,profile,0);
 }
 API(void,glDeleteFramebuffers,(GLsizei n,const GLuint* ids)){

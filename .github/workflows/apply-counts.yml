@@ -61,7 +61,7 @@ jobs:
           end = s.find("\nvoid ", start + 10)
           if end < 0:
               end = len(s)
-          s = wrap_uniforms(s, start, end + 50)
+          s = wrap_uniforms(s, start, end)
           old = "        cachedEpoch = gd_uniformCacheEpoch;\n"
           assert s.count(old) == 1
           s = s.replace(old, old + "        ++gd_diagUniformResets;\n", 1)
@@ -76,7 +76,7 @@ jobs:
           end = s.find("\nvoid ", start + 10)
           if end < 0:
               end = len(s)
-          s = wrap_uniforms(s, start, end + 50)
+          s = wrap_uniforms(s, start, end)
           open(p, "w").write(s)
           PY
           git config user.name mxzinger1

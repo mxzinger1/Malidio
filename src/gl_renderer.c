@@ -1228,7 +1228,9 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
             GLBuffer *object = boundBuffers[i];
             uint64_t generation = object ? object->generation : 0;
             GLVertexAttrib *old = &r->fastAttributes[loc];
-                        if (1) {
+            if (r->fastGenerations[loc] != generation || old->boundArrayBuffer != buffer ||
+                old->pointer != ptr || old->size != a->size || old->type != a->type ||
+                old->normalized != a->normalized || old->integer != a->integer || old->stride != a->stride || old->separateBinding != a->separateBinding) {
                 if (arrayBinding != buffer) {
                     glBindBuffer(GL_ARRAY_BUFFER, buffer);
                     arrayBinding = buffer;
@@ -1285,7 +1287,7 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
         if (stale & 1)
             glDisableVertexAttribArray(i);
     r->legacyFastEnabled = enabled;
-    if (0 && quads && (!type || compact) && r->batchSmallUploads && r->streamDisabled &&
+    if (quads && (!type || compact) && r->batchSmallUploads && r->streamDisabled &&
         (client || first == 0) && bind_quad_indices(r, (unsigned)count)) {
         glDrawElements(GL_TRIANGLES, count / 4 * 6, GL_UNSIGNED_INT, (const void *)0);
     } else if (expandIndices) {

@@ -164,7 +164,7 @@ void GLRenderer_initOnEGLContext(GLRenderer* renderer) {
     renderer->textureUnitCount=MIN(renderer->textureUnitCount,MAX_TEXTURE_BINDINGS);
     glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS,&renderer->fragmentTextureUnits);
     const char* profile=getenv("GLADIO_PROFILE");
-    renderer->profile.enabled=!profile||strcmp(profile,"0")!=0;
+    renderer->profile.enabled=profile&&strcmp(profile,"1")==0;
     if(renderer->profile.enabled)PLOG("GladioDiag profile on for the first 10 seconds");
     if (renderer->profile.enabled) {
         const char* upload = "append";
@@ -466,7 +466,8 @@ void GLRenderer_profileReport(GLRenderer *r) {
     gd_diagUseProgram = gd_diagUniforms = gd_diagUniformResets = 0;
     memset(p, 0, sizeof(*p));
     static unsigned reportCount;
-    if (getenv("GLADIO_PROFILE") || ++reportCount < 5) {
+    const char* profileEnv = getenv("GLADIO_PROFILE");
+    if ((profileEnv && strcmp(profileEnv, "1") == 0) || ++reportCount < 5) {
         p->enabled = true;
     } else {
         p->enabled = false;

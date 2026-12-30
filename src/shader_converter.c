@@ -3713,6 +3713,9 @@ void ShaderConverter_updateBoundProgram() {
         GLfloat alphaFunc, alphaRef;
         GLfloat mv[16], p[16], tex[16], normal[9];
         GLfloat fogColor[4], fogD, fogS, fogE;
+        uint8_t lightValid, materialValid;
+        GLfloat lightState[MAX_LIGHTS][29];
+        GLfloat materialState[2][21];
     } UniformCache;
     static UniformCache caches[32];
     UniformCache* c = &caches[(program->id * 2654435761u >> 27) & 31u];
@@ -3817,31 +3820,44 @@ void ShaderConverter_updateBoundProgram() {
             if (!active) continue;
 
             GLLight* light = &currentRenderer->lights[i];
-            (++gd_diagUniforms, glUniform4fv(loc[0], 1, light->ambient));
-            (++gd_diagUniforms, glUniform4fv(loc[1], 1, light->diffuse));
-            (++gd_diagUniforms, glUniform4fv(loc[2], 1, light->specular));
-            (++gd_diagUniforms, glUniform4fv(loc[3], 1, light->position));
-            if (loc[4] >= 0) {
-                float half[4] = {light->position[0], light->position[1], light->position[2], 0.0f};
-                float length = sqrtf(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
-                if (length > 0.0f) {
-                    float inv = 1.0f / length;
-                    half[0] *= inv; half[1] *= inv; half[2] *= inv;
-                }
-                half[2] += 1.0f;
-                length = sqrtf(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
-                if (length > 0.0f) {
-                    float inv = 1.0f / length;
-                    half[0] *= inv; half[1] *= inv; half[2] *= inv;
-                }
-                (++gd_diagUniforms, glUniform4fv(loc[4], 1, half));
+            GLfloat state[29];
+            memcpy(state + 0, light->ambient, 4 * sizeof(GLfloat));
+            memcpy(state + 4, light->diffuse, 4 * sizeof(GLfloat));
+            memcpy(state + 8, light->specular, 4 * sizeof(GLfloat));
+            memcpy(state + 12, light->position, 4 * sizeof(GLfloat));
+            float half[4] = {light->position[0], light->position[1], light->position[2], 0.0f};
+            float length = sqrtf(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
+            if (length > 0.0f) {
+                float inv = 1.0f / length;
+                half[0] *= inv; half[1] *= inv; half[2] *= inv;
             }
-            (++gd_diagUniforms, glUniform3fv(loc[5], 1, light->spotDirection));
-            (++gd_diagUniforms, glUniform1f(loc[6], light->spotCutoffExponent[1]));
-            (++gd_diagUniforms, glUniform1f(loc[7], light->spotCutoffExponent[0] * (180.0f / 3.14159265358979323846f)));
-            (++gd_diagUniforms, glUniform1f(loc[8], cosf(light->spotCutoffExponent[0])));
+            half[2] += 1.0f;
+            length = sqrtf(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
+            if (length > 0.0f) {
+                float inv = 1.0f / length;
+                half[0] *= inv; half[1] *= inv; half[2] *= inv;
+            }
+            memcpy(state + 16, half, 4 * sizeof(GLfloat));
+            memcpy(state + 20, light->spotDirection, 3 * sizeof(GLfloat));
+            state[23] = light->spotCutoffExponent[1];
+            state[24] = light->spotCutoffExponent[0] * (180.0f / 3.14159265358979323846f);
+            state[25] = cosf(light->spotCutoffExponent[0]);
+            memcpy(state + 26, light->attenuation, 3 * sizeof(GLfloat));
+            if ((c->lightValid & (1u << i)) && memcmp(c->lightState[i], state, sizeof(state)) == 0)
+                continue;
+            memcpy(c->lightState[i], state, sizeof(state));
+            c->lightValid |= (uint8_t)(1u << i);
+            if (loc[0] >= 0) (++gd_diagUniforms, glUniform4fv(loc[0], 1, state + 0));
+            if (loc[1] >= 0) (++gd_diagUniforms, glUniform4fv(loc[1], 1, state + 4));
+            if (loc[2] >= 0) (++gd_diagUniforms, glUniform4fv(loc[2], 1, state + 8));
+            if (loc[3] >= 0) (++gd_diagUniforms, glUniform4fv(loc[3], 1, state + 12));
+            if (loc[4] >= 0) (++gd_diagUniforms, glUniform4fv(loc[4], 1, state + 16));
+            if (loc[5] >= 0) (++gd_diagUniforms, glUniform3fv(loc[5], 1, state + 20));
+            if (loc[6] >= 0) (++gd_diagUniforms, glUniform1f(loc[6], state[23]));
+            if (loc[7] >= 0) (++gd_diagUniforms, glUniform1f(loc[7], state[24]));
+            if (loc[8] >= 0) (++gd_diagUniforms, glUniform1f(loc[8], state[25]));
             for (int j = 0; j < 3; j++)
-                (++gd_diagUniforms, glUniform1f(loc[9 + j], light->attenuation[j]));
+                if (loc[9 + j] >= 0) (++gd_diagUniforms, glUniform1f(loc[9 + j], state[26 + j]));
         }
     }
 
@@ -3854,13 +3870,24 @@ void ShaderConverter_updateBoundProgram() {
             if (!active) continue;
 
             GLMaterial* material = &currentRenderer->materials[i];
-            (++gd_diagUniforms, glUniform4fv(loc[0], 1, material->emission));
-            (++gd_diagUniforms, glUniform4fv(loc[1], 1, material->ambient));
-            (++gd_diagUniforms, glUniform4fv(loc[2], 1, material->diffuse));
-            float specular[4] = {material->specular[0], material->specular[1],
-                                 material->specular[2], material->specularAlpha};
-            (++gd_diagUniforms, glUniform4fv(loc[3], 1, specular));
-            (++gd_diagUniforms, glUniform1f(loc[4], material->specular[3]));
+            GLfloat state[17];
+            memcpy(state + 0, material->emission, 4 * sizeof(GLfloat));
+            memcpy(state + 4, material->ambient, 4 * sizeof(GLfloat));
+            memcpy(state + 8, material->diffuse, 4 * sizeof(GLfloat));
+            state[12] = material->specular[0];
+            state[13] = material->specular[1];
+            state[14] = material->specular[2];
+            state[15] = material->specularAlpha;
+            state[16] = material->specular[3];
+            if ((c->materialValid & (1u << i)) && memcmp(c->materialState[i], state, 17 * sizeof(GLfloat)) == 0)
+                continue;
+            memcpy(c->materialState[i], state, 17 * sizeof(GLfloat));
+            c->materialValid |= (uint8_t)(1u << i);
+            if (loc[0] >= 0) (++gd_diagUniforms, glUniform4fv(loc[0], 1, state + 0));
+            if (loc[1] >= 0) (++gd_diagUniforms, glUniform4fv(loc[1], 1, state + 4));
+            if (loc[2] >= 0) (++gd_diagUniforms, glUniform4fv(loc[2], 1, state + 8));
+            if (loc[3] >= 0) (++gd_diagUniforms, glUniform4fv(loc[3], 1, state + 12));
+            if (loc[4] >= 0) (++gd_diagUniforms, glUniform1f(loc[4], state[16]));
         }
     }
 

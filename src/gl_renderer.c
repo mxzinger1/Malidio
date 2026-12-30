@@ -2625,12 +2625,21 @@ void GLRenderer_getSamplerParameter(GLRenderer* renderer, GLuint sampler, GLenum
     }
 }
 
+static bool texparam_seen(GLTexture* t, unsigned bit, GLint value) {
+    if (!t) return false;
+    if ((t->paramKnown & (1u << bit)) && t->paramValue[bit] == value) return true;
+    t->paramKnown |= 1u << bit;
+    t->paramValue[bit] = value;
+    return false;
+}
+
 void GLRenderer_setTexParameter(GLRenderer* renderer, GLenum target, GLenum pname, GLfloat* params) {
     target = parseTexTarget(target);
+    GLTexture* boundTexture = GLTexture_getBound(target);
     switch (pname) {
         case GL_GENERATE_MIPMAP: {
             GLint param = (GLint)*params;
-            GLTexture* texture = GLTexture_getBound(target);
+            GLTexture* texture = boundTexture;
             if (texture) texture->generateMipmap = param ? true : false;
             break;
         }
@@ -2639,6 +2648,8 @@ void GLRenderer_setTexParameter(GLRenderer* renderer, GLenum target, GLenum pnam
         case GL_TEXTURE_WRAP_R: {
             GLint param = (GLint)*params;
             if (param == GL_CLAMP) param = GL_CLAMP_TO_EDGE;
+            unsigned bit = pname == GL_TEXTURE_WRAP_S ? 0u : pname == GL_TEXTURE_WRAP_T ? 1u : 2u;
+            if (texparam_seen(boundTexture, bit, param)) break;
             glTexParameteri(target, pname, param);
             break;
         }
@@ -2646,21 +2657,35 @@ void GLRenderer_setTexParameter(GLRenderer* renderer, GLenum target, GLenum pnam
             // OpenGL ES has no GL_TEXTURE_SWIZZLE_RGBA, set the four components one by one
             for (int i = 0; i < 4; i++) glTexParameteri(target, GL_TEXTURE_SWIZZLE_R + i, (GLint)params[i]);
             break;
-        case GL_DEPTH_STENCIL_TEXTURE_MODE:
-        case GL_TEXTURE_BASE_LEVEL:
-        case GL_TEXTURE_COMPARE_FUNC:
-        case GL_TEXTURE_COMPARE_MODE:
         case GL_TEXTURE_MIN_FILTER:
         case GL_TEXTURE_MAG_FILTER:
-        case GL_TEXTURE_MAX_LEVEL:
+        case GL_TEXTURE_BASE_LEVEL:
+        case GL_TEXTURE_MAX_LEVEL: {
+            GLint param = (GLint)*params;
+            unsigned bit = pname == GL_TEXTURE_MIN_FILTER ? 3u : pname == GL_TEXTURE_MAG_FILTER ? 4u :
+                           pname == GL_TEXTURE_BASE_LEVEL ? 6u : 7u;
+            if (texparam_seen(boundTexture, bit, param)) break;
+            glTexParameteri(target, pname, param);
+            break;
+        }
+        case GL_TEXTURE_MAX_ANISOTROPY: {
+            GLfloat value = MAX(*params, 1.0f);
+            if (boundTexture) {
+                if ((boundTexture->paramKnown & (1u << 5)) && boundTexture->anisoCache == value) break;
+                boundTexture->paramKnown |= 1u << 5;
+                boundTexture->anisoCache = value;
+            }
+            glTexParameterf(target, pname, value);
+            break;
+        }
+        case GL_DEPTH_STENCIL_TEXTURE_MODE:
+        case GL_TEXTURE_COMPARE_FUNC:
+        case GL_TEXTURE_COMPARE_MODE:
         case GL_TEXTURE_SWIZZLE_R:
         case GL_TEXTURE_SWIZZLE_G:
         case GL_TEXTURE_SWIZZLE_B:
         case GL_TEXTURE_SWIZZLE_A:
             glTexParameteri(target, pname, (GLint)*params);
-            break;
-        case GL_TEXTURE_MAX_ANISOTROPY:
-            glTexParameterf(target, pname, MAX(*params, 1.0f));
             break;
         case GL_TEXTURE_MIN_LOD:
         case GL_TEXTURE_MAX_LOD:

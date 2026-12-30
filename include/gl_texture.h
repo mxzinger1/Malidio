@@ -29,6 +29,9 @@ typedef struct GLTexture {
     bool normalizeCoords;
     GDBCLevel* bcLevels;
     GDSnormLevel* snormLevels;
+    uint32_t paramKnown;
+    GLint paramValue[8];
+    GLfloat anisoCache;
 } GLTexture;
 
 bool gd_snorm_level(GLTexture*, GLenum target, GLint level);

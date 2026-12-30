@@ -3,6 +3,24 @@
 #include "shader_material.h"
 #include "gl_context.h"
 #include "arb_program.h"
+#include <stdio.h>
+
+/* Diagnostic only: write the profile report to a file the tester can open. */
+static FILE* diag_file(void) {
+    static FILE* f; static bool tried;
+    if (tried) return f;
+    tried = true;
+    const char* pre = getenv("WINEPREFIX");
+    if (pre && *pre) {
+        char path[512];
+        snprintf(path, sizeof(path), "%s/drive_c/gladio_profile.txt", pre);
+        f = fopen(path, "a");
+    }
+    if (!f) f = fopen("/sdcard/gladio_profile.txt", "a");
+    if (!f) f = fopen("gladio_profile.txt", "a");
+    return f;
+}
+#define PLOG(...) do { println(__VA_ARGS__); FILE* df = diag_file(); if (df) { fprintf(df, __VA_ARGS__); fputc('\n', df); fflush(df); } } while (0)
 
 _Thread_local GLRenderer* currentRenderer = NULL;
 
@@ -146,7 +164,7 @@ void GLRenderer_initOnEGLContext(GLRenderer* renderer) {
     glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS,&renderer->fragmentTextureUnits);
     const char* profile=getenv("GLADIO_PROFILE");
     renderer->profile.enabled=!profile||strcmp(profile,"0")!=0;
-    if(renderer->profile.enabled)println("GladioDiag profile on for the first 10 seconds");
+    if(renderer->profile.enabled)PLOG("GladioDiag profile on for the first 10 seconds");
     if (renderer->profile.enabled) {
         const char* upload = "append";
         if (renderer->streamDisabled)
@@ -413,11 +431,11 @@ void GLRenderer_profileReport(GLRenderer *r) {
         GDMetric *m = &p->metric[i];
         if (!m->calls)
             continue;
-        println("GladioCost kind=%s calls=%llu total_ms=%.3f max_ms=%.3f over_1ms=%llu bytes=%llu", names[i],
+        PLOG("GladioCost kind=%s calls=%llu total_ms=%.3f max_ms=%.3f over_1ms=%llu bytes=%llu", names[i],
                 (unsigned long long)m->calls, m->ns / 1e6, m->maximum / 1e6, (unsigned long long)m->stalls,
                 (unsigned long long)m->bytes);
     }
-    println("GladioFallback program=%llu pipeline=%llu points=%llu layout=%llu indices=%llu bounds=%llu "
+    PLOG("GladioFallback program=%llu pipeline=%llu points=%llu layout=%llu indices=%llu bounds=%llu "
             "material=%llu instance=%llu orphans=%llu errors=%llu",
             (unsigned long long)p->reject[0], (unsigned long long)p->reject[1],
             (unsigned long long)p->reject[2], (unsigned long long)p->reject[3],
@@ -425,7 +443,7 @@ void GLRenderer_profileReport(GLRenderer *r) {
             (unsigned long long)p->reject[6], (unsigned long long)p->reject[7],
             (unsigned long long)p->orphans, (unsigned long long)p->driverErrors);
     if (p->reject[GD_LAYOUT])
-        println("GladioLayout flat=%llu idx_quad=%llu mode=%llu nopos=%llu rect=%llu format=%llu",
+        PLOG("GladioLayout flat=%llu idx_quad=%llu mode=%llu nopos=%llu rect=%llu format=%llu",
                 (unsigned long long)p->layoutReject[GD_LAYOUT_FLAT],
                 (unsigned long long)p->layoutReject[GD_LAYOUT_INDEXED_QUADS],
                 (unsigned long long)p->layoutReject[GD_LAYOUT_MODE],
@@ -433,12 +451,12 @@ void GLRenderer_profileReport(GLRenderer *r) {
                 (unsigned long long)p->layoutReject[GD_LAYOUT_RECT],
                 (unsigned long long)p->layoutReject[GD_LAYOUT_FORMAT]);
     if (r->persistentStreams)
-        println("GladioStream persistent_uploads=%llu stores=%llu pages=%llu busy=%llu failures=%llu",
+        PLOG("GladioStream persistent_uploads=%llu stores=%llu pages=%llu busy=%llu failures=%llu",
                 (unsigned long long)p->persistentUploads, (unsigned long long)p->persistentStores,
                 (unsigned long long)p->persistentPages, (unsigned long long)p->persistentBusy,
                 (unsigned long long)p->persistentFailures);
     if(p->dsaOps || p->dsaRestores)
-        println("GladioDSA named_ops=%llu binding_restores=%llu reused_selections=%llu",
+        PLOG("GladioDSA named_ops=%llu binding_restores=%llu reused_selections=%llu",
                 (unsigned long long)p->dsaOps,(unsigned long long)p->dsaRestores,(unsigned long long)p->dsaReused);
     memset(p, 0, sizeof(*p));
     static unsigned reportCount;
@@ -446,7 +464,7 @@ void GLRenderer_profileReport(GLRenderer *r) {
         p->enabled = true;
     } else {
         p->enabled = false;
-        println("GladioDiag profile off");
+        PLOG("GladioDiag profile off");
     }
 }
 

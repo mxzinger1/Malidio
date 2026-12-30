@@ -1,0 +1,56 @@
+diff --git a/src/direct_runtime.c b/src/direct_runtime.c
+index a8ddf1e..884f5fe 100644
+--- a/src/direct_runtime.c
++++ b/src/direct_runtime.c
+@@ -115,6 +115,31 @@ static GDProc resolve_gles(const char* name, void* unused) {
+ const char* gd_host_renderer(void) {
+     return gd_context_current() ? (const char*)glGetString(GL_RENDERER) : NULL;
+ }
++#ifdef __ANDROID__
++static const char* const egl_local_names[] = {"libEGL_panfrost.so", "libEGL.so", "libEGL.so.1", NULL};
++static const char* const gles_local_names[] = {"libGLESv2_panfrost.so", "libGLESv2.so", "libGLESv2.so.2", NULL};
++static char egl_local_path[PATH_MAX];
++static char gles_local_path[PATH_MAX];
++/* Prefer a driver shipped beside libGL.so.1 (Panfrost), then the system EGL/GLES. */
++static const char* local_library(const char* const* names, char* out, size_t out_size) {
++    Dl_info info;
++    if (!dladdr((void*)&initialize, &info) || !info.dli_fname) return NULL;
++    const char* slash = strrchr(info.dli_fname, '/');
++    if (!slash) return NULL;
++    size_t dir = (size_t)(slash - info.dli_fname);
++    for (int i = 0; names[i]; i++) {
++        size_t n = strlen(names[i]);
++        if (dir + 1 + n + 1 > out_size) continue;
++        memcpy(out, info.dli_fname, dir);
++        out[dir] = '/';
++        memcpy(out + dir + 1, names[i], n + 1);
++        FILE* f = fopen(out, "r");
++        if (f) { fclose(f); return out; }
++    }
++    return NULL;
++}
++static int initialize(void);
++#endif
+ static int initialize(void) {
+     if (display) return 1;
+ #ifdef __ANDROID__
+@@ -125,6 +150,9 @@ static int initialize(void) {
+     const char* gles_default = "libGLESv2.so.2";
+ #endif
+     const char* path = getenv("GLADIO_EGL_LIBRARY");
++#ifdef __ANDROID__
++    if (!egl_library && (!path || !path[0])) path = local_library(egl_local_names, egl_local_path, sizeof(egl_local_path));
++#endif
+     if (!egl_library) egl_library = dlopen(path ? path : egl_default, RTLD_NOW | RTLD_LOCAL);
+     if (!egl_library) { error("Cannot load EGL: %s", dlerror()); return 0; }
+ #define LOAD(name, type) host_##name = (type)dlsym(egl_library, "egl" #name); \
+@@ -144,6 +172,9 @@ static int initialize(void) {
+         error("No RGBA8/depth24/stencil8 GLES pbuffer config"); goto fail;
+     }
+     path = getenv("GLADIO_GLES_LIBRARY");
++#ifdef __ANDROID__
++    if (!gles_library && (!path || !path[0])) path = local_library(gles_local_names, gles_local_path, sizeof(gles_local_path));
++#endif
+     if (!gles_library) gles_library = dlopen(path ? path : gles_default, RTLD_NOW | RTLD_LOCAL);
+     /* eglGetProcAddress is sufficient on GLVND hosts without libGLESv2. */
+     const char* missing;

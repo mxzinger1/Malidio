@@ -3674,13 +3674,6 @@ void ShaderConverter_updateBoundProgram() {
         GLRenderer_useARBProgram(currentRenderer, true);
         return;
     }
-    
-void ShaderConverter_updateBoundProgram() {
-    GLClientState* clientState = &currentRenderer->clientState;
-    if (!clientState->program) {
-        GLRenderer_useARBProgram(currentRenderer, true);
-        return;
-    }
 
     ShaderProgram* program = clientState->program;
 

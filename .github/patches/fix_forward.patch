@@ -1,0 +1,20 @@
+diff --git a/src/direct_runtime.c b/src/direct_runtime.c
+index 9b33e03..2cf8a98 100644
+--- a/src/direct_runtime.c
++++ b/src/direct_runtime.c
+@@ -120,6 +120,7 @@ static const char* const egl_local_names[] = {"libEGL_panfrost.so", "libEGL.so",
+ static const char* const gles_local_names[] = {"libGLESv2_panfrost.so", "libGLESv2.so", "libGLESv2.so.2", NULL};
+ static char egl_local_path[PATH_MAX];
+ static char gles_local_path[PATH_MAX];
++static int initialize(void);
+ /* Prefer a driver shipped beside libGL.so.1 (Panfrost), then the system EGL/GLES. */
+ static const char* local_library(const char* const* names, char* out, size_t out_size) {
+     Dl_info info;
+@@ -138,7 +139,6 @@ static const char* local_library(const char* const* names, char* out, size_t out
+     }
+     return NULL;
+ }
+-static int initialize(void);
+ #endif
+ static int initialize(void) {
+     if (display) return 1;

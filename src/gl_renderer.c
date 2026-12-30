@@ -491,7 +491,7 @@ static void updateVertexBuffers(GLRenderer* renderer, int* attribLocations) {
     Geometry* geometry = &renderer->geometry;
     GLuint boundArray = UINT32_MAX;
 
-    if (renderer->persistentStreams && renderer->host.bufferStorage && !renderer->persistent[1].disabled) {
+    if (renderer->persistentStreams && !renderer->persistent[1].disabled) {
         size_t total = 0;
         size_t offPos = 0, offCol = 0, offNorm = 0, offSec = 0, offFog = 0, offIdx = 0;
         size_t offTex[MAX_TEXTURES] = {0};
@@ -521,7 +521,7 @@ static void updateVertexBuffers(GLRenderer* renderer, int* attribLocations) {
         offIdx = total;
         total += geometry->indices.size;
 
-        if (total > 0 && total <= GD_STREAM_PAGE_BYTES / 2) {
+        if (total > 0 && total <= MALI_STREAM_RING_BYTES / 2) {
             if (renderer->immediateStateDirty && renderer->immediateBoundBuffer)
                 boundArray = renderer->immediateBoundBuffer;
             uint64_t streamStart = gd_profile_start(&renderer->profile);

@@ -1228,9 +1228,7 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
             GLBuffer *object = boundBuffers[i];
             uint64_t generation = object ? object->generation : 0;
             GLVertexAttrib *old = &r->fastAttributes[loc];
-            if (r->fastGenerations[loc] != generation || old->boundArrayBuffer != buffer ||
-                old->pointer != ptr || old->size != a->size || old->type != a->type ||
-                old->normalized != a->normalized || old->integer != a->integer || old->stride != a->stride || old->separateBinding != a->separateBinding) {
+                        if (1) {
                 if (arrayBinding != buffer) {
                     glBindBuffer(GL_ARRAY_BUFFER, buffer);
                     arrayBinding = buffer;

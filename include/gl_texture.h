@@ -30,6 +30,7 @@ typedef struct GLTexture {
     GDBCLevel* bcLevels;
     GDSnormLevel* snormLevels;
     uint32_t paramKnown;
+    uint8_t immutable; /* 0 unknown, 1 mutable, 2 immutable storage */
     GLint paramValue[8];
     GLfloat anisoCache;
 } GLTexture;

@@ -563,6 +563,20 @@ static bool snorm_upload(GLsizei w, GLsizei h, GLsizei d, bool volume,
     *output=result;*format=GL_RGBA;*type=GL_FLOAT;return true;
 fail:unpack_dense(saved,true);return false;
 }
+static bool texture_storage_immutable(GLenum target, GLTexture* t, bool* known) {
+    if (t && t->immutable) {
+        if (known) *known = true;
+        return t->immutable == 2;
+    }
+    GLint value = 0;
+    glGetTexParameteriv(parseTexTarget(target) >= GL_TEXTURE_CUBE_MAP_POSITIVE_X &&
+                        parseTexTarget(target) <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z ? GL_TEXTURE_CUBE_MAP : parseTexTarget(target),
+                        GL_TEXTURE_IMMUTABLE_FORMAT, &value);
+    if (t) t->immutable = value ? 2 : 1;
+    if (known) *known = true;
+    return value != 0;
+}
+
 API(void, glTexImage2D,
     (GLenum target, GLint level, GLint internal, GLsizei width, GLsizei height, GLint border, GLenum format,
      GLenum type, const void* pixels)) { GD_STARTUP_WATCH();
@@ -601,8 +615,7 @@ API(void, glTexImage2D,
         gd_api_error(GL_INVALID_VALUE);
         return;
     }
-    GLint immutable=0;glGetTexParameteriv(parseTexTarget(target)>=GL_TEXTURE_CUBE_MAP_POSITIVE_X && parseTexTarget(target)<=GL_TEXTURE_CUBE_MAP_NEGATIVE_Z?GL_TEXTURE_CUBE_MAP:parseTexTarget(target),GL_TEXTURE_IMMUTABLE_FORMAT,&immutable);
-    if(immutable){gd_api_error(GL_INVALID_OPERATION);return;}
+    if(texture_storage_immutable(target,GLTexture_getBound(target),NULL)){gd_api_error(GL_INVALID_OPERATION);return;}
     uint64_t profile=gd_profile_start(&currentRenderer->profile);
     uint64_t payload=upload_size(width,height,format,type);
     GLint original = internal, saved[7];
@@ -615,6 +628,7 @@ API(void, glTexImage2D,
         glBindBuffer(GL_PIXEL_UNPACK_BUFFER,pbo?pbo->id:0);
         if(pixels||pbo)glTexSubImage2D(native,level,0,0,width,height,GL_BGRA,GL_UNSIGNED_BYTE,pixels);
         gd_bc_forget(GLTexture_getBound(target),native,level);
+        if(GLTexture_getBound(target))GLTexture_getBound(target)->immutable=1;
         texture_size(target,level,original,width,height);
         gd_profile_end(&currentRenderer->profile,GD_UPLOAD,profile,payload);
         return;
@@ -632,6 +646,7 @@ API(void, glTexImage2D,
         free(staging);
     }
     gd_bc_forget(GLTexture_getBound(target), native, level);
+    if(GLTexture_getBound(target))GLTexture_getBound(target)->immutable=1;
     gd_snorm_define(GLTexture_getBound(target),native,level,promoted);
     texture_size(target, level, original, width, height);
     gd_profile_end(&currentRenderer->profile,GD_UPLOAD,profile,payload);
@@ -697,8 +712,7 @@ API(void,glTexImage3D,(GLenum target,GLint level,GLint internal,GLsizei w,GLsize
     if(!gd_api_state_change())return;
     gd_invalidate_resolve_metadata();GLint original=internal,saved[7];void* staging=NULL;
     if(w<0||h<0||d<0||level<0||level>30||border){gd_api_error(GL_INVALID_VALUE);return;}
-    GLint immutable=0;glGetTexParameteriv(parseTexTarget(target),GL_TEXTURE_IMMUTABLE_FORMAT,&immutable);
-    if(immutable){gd_api_error(GL_INVALID_OPERATION);return;}
+    if(texture_storage_immutable(target,GLTexture_getBound(target),NULL)){gd_api_error(GL_INVALID_OPERATION);return;}
     /* Desktop applications may allocate a compressed array using TexImage
        with NULL, then fill it using CompressedTexSubImage. Use the same
        native/decode allocation and level descriptor as CompressedTexImage. */
@@ -721,6 +735,7 @@ API(void,glTexImage3D,(GLenum target,GLint level,GLint internal,GLsizei w,GLsize
     glTexImage3D(parseTexTarget(target),level,internal,w,h,d,border,format,type,staging?staging:pixels);
     if(staging){unpack_dense(saved,true);free(staging);}
     gd_bc_forget(GLTexture_getBound(target),parseTexTarget(target),level);
+    if(GLTexture_getBound(target))GLTexture_getBound(target)->immutable=1;
     gd_snorm_define(GLTexture_getBound(target),parseTexTarget(target),level,promoted);
     texture_size(target,level,original,w,h);
     profile_array_image("TexImage3D",target,level,internal,w,h,d);
@@ -966,6 +981,7 @@ API(void, glTexStorage2D, (GLenum target, GLsizei levels, GLenum internal, GLsiz
     t->width = w;
     t->height = h;
     t->originFormat = internal;
+    t->immutable = 2;
     if(gd_snorm_storage(internal)!=internal) for(int i=0;i<levels;i++) {
         if(native==GL_TEXTURE_CUBE_MAP) for(GLenum face=GL_TEXTURE_CUBE_MAP_POSITIVE_X;face<=GL_TEXTURE_CUBE_MAP_NEGATIVE_Z;face++)gd_snorm_define(t,face,i,true);
         else gd_snorm_define(t,native,i,true);
@@ -987,13 +1003,20 @@ API(void,glBindFramebuffer,(GLenum target,GLuint id)){
     GLClientState* s=&currentRenderer->clientState;
     GLuint draw=id?id:gd_default_framebuffer(GL_DRAW_FRAMEBUFFER);
     GLuint read=id?id:gd_default_framebuffer(GL_READ_FRAMEBUFFER);
+    bool changed=false;
     if(target==GL_FRAMEBUFFER && draw==read){
-        glBindFramebuffer(GL_FRAMEBUFFER,draw);s->framebuffer[0]=s->framebuffer[1]=s->framebuffer[2]=draw;
+        if(s->framebuffer[1]!=draw||s->framebuffer[2]!=read){
+            glBindFramebuffer(GL_FRAMEBUFFER,draw);s->framebuffer[0]=s->framebuffer[1]=s->framebuffer[2]=draw;changed=true;
+        }
     }else{
-        if(target==GL_FRAMEBUFFER||target==GL_DRAW_FRAMEBUFFER){glBindFramebuffer(GL_DRAW_FRAMEBUFFER,draw);s->framebuffer[0]=s->framebuffer[1]=draw;}
-        if(target==GL_FRAMEBUFFER||target==GL_READ_FRAMEBUFFER){glBindFramebuffer(GL_READ_FRAMEBUFFER,read);s->framebuffer[2]=read;}
+        if(target==GL_FRAMEBUFFER||target==GL_DRAW_FRAMEBUFFER){
+            if(s->framebuffer[1]!=draw){glBindFramebuffer(GL_DRAW_FRAMEBUFFER,draw);s->framebuffer[0]=s->framebuffer[1]=draw;changed=true;}
+        }
+        if(target==GL_FRAMEBUFFER||target==GL_READ_FRAMEBUFFER){
+            if(s->framebuffer[2]!=read){glBindFramebuffer(GL_READ_FRAMEBUFFER,read);s->framebuffer[2]=read;changed=true;}
+        }
     }
-    gd_context_update_clip();
+    if(changed)gd_context_update_clip();
     gd_profile_end(&currentRenderer->profile,GD_FRAMEBUFFER_BIND,profile,0);
 }
 API(void,glDeleteFramebuffers,(GLsizei n,const GLuint* ids)){
@@ -1171,13 +1194,12 @@ void gd_texture_storage_3d(GLenum target,GLsizei levels,GLenum format,GLsizei w,
     if(w<=0||h<=0||d<=0||w>limit||h>limit||d>(target==GL_TEXTURE_3D?limit:layers)||levels<=0||(unsigned)levels>maxLevels||
        (target==GL_TEXTURE_CUBE_MAP_ARRAY && (d%6||w!=h))){gd_api_error(GL_INVALID_VALUE);return;}
     GLTexture* texture=GLTexture_getBound(target);if(!texture){gd_api_error(GL_INVALID_OPERATION);return;}
-    GLint immutable=0;glGetTexParameteriv(target,GL_TEXTURE_IMMUTABLE_FORMAT,&immutable);
-    if(immutable){gd_api_error(GL_INVALID_OPERATION);return;}
+    if(texture_storage_immutable(target,texture,NULL)){gd_api_error(GL_INVALID_OPERATION);return;}
     bool bc=format>=0x83f0&&format<=0x83f3,decoded=bc&&!native_s3tc(format);
     glTexStorage3D(target,levels,decoded?GL_RGBA8:gd_snorm_storage(format),w,h,d);
     profile_array_image("TexStorage3D",target,0,decoded?GL_RGBA8:gd_snorm_storage(format),w,h,d);
     if(!upload_ok())return;
-    texture->width=w;texture->height=h;texture->originFormat=format;
+    texture->width=w;texture->height=h;texture->originFormat=format;texture->immutable=2;
     if(gd_snorm_storage(format)!=format)for(int i=0;i<levels;i++)gd_snorm_define(texture,target,i,true);
     if(bc)for(GLint i=0;i<levels;i++) {
         GDBCLevel* entry=gd_bc_define(texture,target,i,format,MAX(1,w>>i),MAX(1,h>>i),true);
@@ -1207,8 +1229,7 @@ void gd_compressed_image_3d(GLenum target,GLint level,GLenum format,GLsizei w,GL
     if(!bc_volume_target(target)||!bc_volume_size(format,w,h,d,size,data))return;
     if(level<0||level>30||border){gd_api_error(GL_INVALID_VALUE);return;}
     GLTexture* texture=GLTexture_getBound(target);if(!texture){gd_api_error(GL_INVALID_OPERATION);return;}
-    GLint immutable=0;glGetTexParameteriv(target,GL_TEXTURE_IMMUTABLE_FORMAT,&immutable);
-    if(immutable){gd_api_error(GL_INVALID_OPERATION);return;}
+    if(texture_storage_immutable(target,texture,NULL)){gd_api_error(GL_INVALID_OPERATION);return;}
     bool decoded=!native_s3tc(format),hasData=data||GLBuffer_getBound(GL_PIXEL_UNPACK_BUFFER);
     for(GDBCLevel* p=texture->bcLevels;p;p=p->next)
         if(p->target==target&&p->format==format&&p->decoded)decoded=true;
@@ -1230,8 +1251,7 @@ void gd_compressed_image_3d(GLenum target,GLint level,GLenum format,GLsizei w,GL
  * (mixed native/decoded mip formats would make the texture incomplete). */
 static bool bc_recover_mutable_array(GLTexture* texture,GLenum target) {
     if(!texture||target!=GL_TEXTURE_2D_ARRAY)return false;
-    GLint immutable=0;glGetTexParameteriv(target,GL_TEXTURE_IMMUTABLE_FORMAT,&immutable);
-    if(immutable)return false;
+    if(texture_storage_immutable(target,texture,NULL))return false;
     for(GDBCLevel* p=texture->bcLevels;p;p=p->next)
         if(p->target!=target||p->format!=(GLenum)texture->originFormat)return false;
     GLint saved[7];unpack_dense(saved,false);
@@ -1353,8 +1373,7 @@ void gd_compressed_subimage_3d(GLenum target,GLint level,GLint x,GLint y,GLint z
 #endif
             /* Only after the native copy fails, preserve existing compressed
                contents before re-creating mutable levels. */
-            GLint immutable=0;glGetTexParameteriv(target,GL_TEXTURE_IMMUTABLE_FORMAT,&immutable);
-            if(target!=GL_TEXTURE_2D_ARRAY||immutable){gd_api_error(failure);return;}
+            if(target!=GL_TEXTURE_2D_ARRAY||texture_storage_immutable(target,texture,NULL)){gd_api_error(failure);return;}
             if(!gd_bc_update_layers(entry,x,y,z,w,h,d,data,pbo)){gd_api_error(GL_OUT_OF_MEMORY);return;}
             if(!bc_recover_mutable_array(texture,target))gd_api_error(failure);
             return;

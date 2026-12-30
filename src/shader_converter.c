@@ -3755,11 +3755,10 @@ void ShaderConverter_updateBoundProgram() {
     }
 
     if (program->location.modelViewProjectionMatrix != -1 && (!hasMVP || mvDirty || pDirty)) {
-        mat4_multiply(cachedMVP, cachedP, cachedMV);
+        mat4_multiply(cachedMVP, cachedMV, cachedP);
         hasMVP = true;
         glUniformMatrix4fv(program->location.modelViewProjectionMatrix, 1, GL_FALSE, cachedMVP);
     }
-
     bool anyTexMatrix = false;
     for (int i = 0; i < MAX_TEXTURES; i++) {
         if (program->location.textureMatrix[i] != -1) {

@@ -3754,9 +3754,12 @@ void ShaderConverter_updateBoundProgram() {
         glUniformMatrix4fv(program->location.projectionMatrix, 1, GL_FALSE, cachedP);
     }
 
-    if (program->location.modelViewProjectionMatrix != -1 && (!hasMVP || mvDirty || pDirty)) {
-        mat4_multiply(cachedMVP, cachedMV, cachedP);
+        if (program->location.modelViewProjectionMatrix != -1 && (!hasMVP || mvDirty || pDirty)) {
+        mat4_multiply(cachedMVP, cachedP, cachedMV);
         hasMVP = true;
+        fprintf(stderr, "MVP upload id=%u loc=%d mv[12]=%.2f p[0]=%.2f mvp[0]=%.2f mvp[12]=%.2f\n",
+                program->id, program->location.modelViewProjectionMatrix,
+                cachedMV[12], cachedP[0], cachedMVP[0], cachedMVP[12]);
         glUniformMatrix4fv(program->location.modelViewProjectionMatrix, 1, GL_FALSE, cachedMVP);
     }
     bool anyTexMatrix = false;

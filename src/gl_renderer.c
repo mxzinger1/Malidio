@@ -1295,7 +1295,7 @@ bool GLRenderer_drawLegacyFast(GLRenderer *r, GLenum mode, GLint first, GLsizei 
             r->fastAttributes[0].size,
             r->fastAttributes[0].stride,
             r->fastAttributes[0].pointer);
- ) else if (expandIndices) {
+ } else if (expandIndices) {
         size_t triIndices = quads ? (size_t)(count / 4) * 6
             : flatQuadStrip ? (size_t)((count - 2) / 2) * 6
             : (size_t)(count - 2) * 3;

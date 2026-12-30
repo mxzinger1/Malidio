@@ -3233,6 +3233,10 @@ done:
     return linked;
 }
 
+/* Bumped whenever a program is (re)linked: linking resets every uniform value,
+   so the builtin uniform cache must not skip uploads on stale values. */
+static unsigned gd_uniformCacheEpoch = 0;
+
 static void linkShaderProgram(ShaderProgram* program) {
     uint64_t profile=gd_profile_start(&currentRenderer->profile);
     glLinkProgram(program->id);
@@ -3330,6 +3334,8 @@ static void linkShaderProgram(ShaderProgram* program) {
             if(strstr(source,names[j])||strstr(original,names[j]))program->directUnsafe=true;
     }
     memset(&program->location,0xff,sizeof(program->location));
+    gd_uniformCacheEpoch++;
+
 
 #if IS_DEBUG_ENABLED(DEBUG_MODE_SHADER_INFO)
     GLint linkStatus;
@@ -3700,6 +3706,7 @@ void ShaderConverter_updateBoundProgram() {
     // Per-program uniform cache keyed by program id; resets cleanly whenever
     // the bound program switches so direct_shaders always gets fresh uploads.
     static GLuint cachedProgramId = 0;
+    static unsigned cachedEpoch = 0;
     static bool hasAlphaTest = false;
     static float cachedAlphaFunc = 0.0f, cachedAlphaRef = 0.0f;
     static bool hasMV = false, hasP = false, hasMVP = false, hasTex = false, hasNormal = false;
@@ -3707,8 +3714,9 @@ void ShaderConverter_updateBoundProgram() {
     static bool hasFog = false;
     static float cachedFogColor[4], cachedFogD = 0.0f, cachedFogS = 0.0f, cachedFogE = 0.0f;
 
-    if (cachedProgramId != program->id) {
+    if (cachedProgramId != program->id || cachedEpoch != gd_uniformCacheEpoch) {
         cachedProgramId = program->id;
+        cachedEpoch = gd_uniformCacheEpoch;
         hasAlphaTest = false;
         hasMV = false;
         hasP = false;

@@ -269,22 +269,25 @@ static unsigned char* persistent_reserve_bound(GLRenderer* r, GLenum target, uns
         s->page = next;
         s->offset = offset = 0;
         s->kickOffset = GD_STREAM_KICK_BYTES;
-        s->frameKicks = 0;
         s->sealed = false;
         if (r->profile.enabled) ++r->profile.persistentPages;
     }
     const size_t absolute = s->page * (size_t)GD_STREAM_PAGE_BYTES + offset;
     s->offset = offset + bytes;
-    static int streamKickEnabled = -1;
-    if (__builtin_expect(streamKickEnabled < 0, 0)) {
+    static int streamKickMode = -1;
+    if (__builtin_expect(streamKickMode < 0, 0)) {
         const char* env = getenv("GLADIO_STREAM_KICK");
-        streamKickEnabled = (env && strcmp(env, "1") == 0) ? 1 : 0;
+        if (!env || !*env || strcmp(env, "auto") == 0)
+            streamKickMode = 2;
+        else
+            streamKickMode = (strcmp(env, "1") == 0) ? 1 : 0;
     }
+    bool streamKickEnabled = streamKickMode == 1 || (streamKickMode == 2 && r->streamKickFrames > 0);
     if (streamKickEnabled && offset > 0 && s->frameKicks < GD_STREAM_MAX_FRAME_KICKS &&
         s->kickOffset && s->offset >= s->kickOffset) {
-        /* Optional mid-frame kick for TBDR GPUs (e.g. Adreno) on games that
-         * call glFinish() per frame; disabled by default because it splits
-         * render passes and spikes stream latency on heavy streaming games. */
+        /* Mid-frame kick for TBDR GPUs (e.g. Adreno) on games that call
+         * glFinish() per frame; auto-enabled only while glFinish() is active
+         * so heavy streaming games without glFinish() keep intact passes. */
         glFlush();
         ++s->frameKicks;
         s->kickOffset = ((s->offset / GD_STREAM_KICK_BYTES) + 1u) * GD_STREAM_KICK_BYTES;
@@ -300,6 +303,8 @@ static unsigned char* persistent_reserve_bound(GLRenderer* r, GLenum target, uns
 
 void GLRenderer_resetStreamKicks(GLRenderer* r) {
     if (!r) return;
+    if (r->streamKickFrames > 0)
+        --r->streamKickFrames;
     for (unsigned i = 0; i < ARRAY_SIZE(r->persistent); ++i) {
         GDPersistentStream* s = &r->persistent[i];
         s->frameKicks = 0;

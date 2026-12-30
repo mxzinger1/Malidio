@@ -143,6 +143,7 @@ API(void, glFinish, (void)) { GD_STARTUP_WATCH();
     uint64_t start=gd_profile_start(&currentRenderer->profile);
     if(!gd_glx_flush_front(true)){glFinish();GLRenderer_profileError(currentRenderer,"finish");}
     GLRenderer_resetStreamKicks(currentRenderer);
+    currentRenderer->streamKickFrames = 4;
     gd_profile_end(&currentRenderer->profile,GD_FINISH,start,0);
 }
 API(void, glFlush, (void)) {

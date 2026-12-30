@@ -256,6 +256,7 @@ typedef struct GLRenderer {
     size_t streamCapacity[VERTEX_ATTRIB_COUNT+1], streamOffset[VERTEX_ATTRIB_COUNT+1];
     bool streamDisabled, batchSmallUploads, programApplied;
     bool persistentStreams;
+    int streamKickFrames;
     GDPersistentStream persistent[VERTEX_ATTRIB_COUNT + 1];
     GLuint quadIndexBuffer;
     unsigned quadIndexCapacity;

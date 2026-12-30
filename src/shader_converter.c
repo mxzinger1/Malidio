@@ -3677,19 +3677,6 @@ void ShaderConverter_updateBoundProgram() {
 
     ShaderProgram* program = clientState->program;
 
-    static GLuint cachedProgramId = 0;
-    static float cachedAlphaFunc = -1.0f, cachedAlphaRef = -1.0f;
-    static float cachedMV[16], cachedP[16], cachedMVP[16], cachedTex[16], cachedNormal[9];
-    static bool hasMV = false, hasP = false, hasMVP = false, hasTex = false, hasNormal = false;
-    static float cachedFogColor[4], cachedFogD = 0.0f, cachedFogS = 0.0f, cachedFogE = 0.0f;
-    static bool hasFog = false;
-
-    if (cachedProgramId != program->id) {
-        cachedProgramId = program->id;
-        hasMV = hasP = hasMVP = hasTex = hasNormal = hasFog = false;
-        cachedAlphaFunc = -1.0f;
-    }
-
     GLint secondary = program->location.attributes[SECONDARY_COLOR_ARRAY_INDEX];
     GLint fog = program->location.attributes[FOG_COORD_ARRAY_INDEX];
     if (secondary >= 0 && !clientState->vao->attribs[SECONDARY_COLOR_ARRAY_INDEX].state) {
@@ -3713,55 +3700,33 @@ void ShaderConverter_updateBoundProgram() {
     if (program->location.alphaTest != -1) {
         float func = (float)(currentRenderer->state.alphaTest.enabled ? currentRenderer->state.alphaTest.func : GL_ALWAYS);
         float ref = currentRenderer->state.alphaTest.ref;
-        if (func != cachedAlphaFunc || ref != cachedAlphaRef) {
-            cachedAlphaFunc = func;
-            cachedAlphaRef = ref;
-            glUniform2f(program->location.alphaTest, func, ref);
-        }
+        glUniform2f(program->location.alphaTest, func, ref);
     }
 
     const float* mv = NULL;
     const float* p = NULL;
-    bool mvDirty = false;
-    bool pDirty = false;
-
     if (program->location.modelViewMatrix != -1 ||
         program->location.modelViewProjectionMatrix != -1 ||
         program->location.normalMatrix != -1) {
         mv = GLRenderer_getMatrixFromStack(currentRenderer, MODEL_VIEW_MATRIX_INDEX);
-        if (!hasMV || memcmp(cachedMV, mv, sizeof(cachedMV)) != 0) {
-            memcpy(cachedMV, mv, sizeof(cachedMV));
-            hasMV = true;
-            mvDirty = true;
-        }
     }
-
     if (program->location.projectionMatrix != -1 ||
         program->location.modelViewProjectionMatrix != -1) {
         p = GLRenderer_getMatrixFromStack(currentRenderer, PROJECTION_MATRIX_INDEX);
-        if (!hasP || memcmp(cachedP, p, sizeof(cachedP)) != 0) {
-            memcpy(cachedP, p, sizeof(cachedP));
-            hasP = true;
-            pDirty = true;
-        }
     }
 
-    if (program->location.modelViewMatrix != -1 && mvDirty) {
-        glUniformMatrix4fv(program->location.modelViewMatrix, 1, GL_FALSE, cachedMV);
+    if (program->location.modelViewMatrix != -1) {
+        glUniformMatrix4fv(program->location.modelViewMatrix, 1, GL_FALSE, mv);
+    }
+    if (program->location.projectionMatrix != -1) {
+        glUniformMatrix4fv(program->location.projectionMatrix, 1, GL_FALSE, p);
+    }
+    if (program->location.modelViewProjectionMatrix != -1) {
+        float mvp[16];
+        mat4_multiply(mvp, p, mv);
+        glUniformMatrix4fv(program->location.modelViewProjectionMatrix, 1, GL_FALSE, mvp);
     }
 
-    if (program->location.projectionMatrix != -1 && pDirty) {
-        glUniformMatrix4fv(program->location.projectionMatrix, 1, GL_FALSE, cachedP);
-    }
-
-        if (program->location.modelViewProjectionMatrix != -1 && (!hasMVP || mvDirty || pDirty)) {
-        mat4_multiply(cachedMVP, cachedP, cachedMV);
-        hasMVP = true;
-        fprintf(stderr, "MVP upload id=%u loc=%d mv[12]=%.2f p[0]=%.2f mvp[0]=%.2f mvp[12]=%.2f\n",
-                program->id, program->location.modelViewProjectionMatrix,
-                cachedMV[12], cachedP[0], cachedMVP[0], cachedMVP[12]);
-        glUniformMatrix4fv(program->location.modelViewProjectionMatrix, 1, GL_FALSE, cachedMVP);
-    }
     bool anyTexMatrix = false;
     for (int i = 0; i < MAX_TEXTURES; i++) {
         if (program->location.textureMatrix[i] != -1) {

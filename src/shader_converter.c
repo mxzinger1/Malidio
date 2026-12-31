@@ -2370,20 +2370,18 @@ static void injectBuiltinVariables(ShaderProgram* program, ShaderObject* shader)
     }
 
     int head = 0;
-    insertCodeLine(shader, head++, strdup("#version 320 es"));
+    insertCodeLine(shader, head++, strdup("#version 310 es"));
     insertCodeLine(shader, head++, strdup("#define GD_ARB_sample_shading 1"));
     /* Desktop GLSL has no ES sampler precision requirement. Integer volume
        samplers and cube samplers occur in Teardown's fragment shaders. */
     insertCodeLine(shader, head++, strdup("precision highp float;"));
     insertCodeLine(shader, head++, strdup("precision highp int;"));
     static const char* samplers[] = {
-        "sampler2D", "sampler3D", "samplerCube", "sampler2DArray", "samplerCubeArray",
-        "sampler2DShadow", "samplerCubeShadow", "sampler2DArrayShadow", "samplerCubeArrayShadow",
-        "isampler2D", "isampler3D", "isamplerCube", "isampler2DArray", "isamplerCubeArray",
-        "usampler2D", "usampler3D", "usamplerCube", "usampler2DArray", "usamplerCubeArray",
-        "sampler2DMS", "isampler2DMS", "usampler2DMS",
-        "sampler2DMSArray", "isampler2DMSArray", "usampler2DMSArray",
-        "samplerBuffer", "isamplerBuffer", "usamplerBuffer"
+        "sampler2D", "sampler3D", "samplerCube", "sampler2DArray",
+        "sampler2DShadow", "samplerCubeShadow", "sampler2DArrayShadow",
+        "isampler2D", "isampler3D", "isamplerCube", "isampler2DArray",
+        "usampler2D", "usampler3D", "usamplerCube", "usampler2DArray",
+        "sampler2DMS", "isampler2DMS", "usampler2DMS"
     };
     for(unsigned i=0;i<ARRAY_SIZE(samplers);i++){
         char declaration[80];
@@ -3551,7 +3549,7 @@ void ShaderConverter_linkProgram(GLuint programId) {
        Keep this native-only stage outside desktop object/attachment tracking. */
     GLuint depthFragment=0;
     if(stages==1 && modernVertexOnly) {
-        static const char* source="#version 320 es\nprecision highp float;\nvoid main(){}\n";
+        static const char* source="#version 310 es\nprecision highp float;\nvoid main(){}\n";
         depthFragment=glCreateShader(GL_FRAGMENT_SHADER);
         if(depthFragment) {
             glShaderSource(depthFragment,1,&source,NULL);glCompileShader(depthFragment);

@@ -1,0 +1,18 @@
+name: apply-glsl310-fix
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        run: |
+          git apply --whitespace=nowarn .github/patches/glsl310.patch
+          git config user.email 'actions@github.com'
+          git config user.name 'Gladio Patch'
+          git rm -q .github/patches/glsl310.patch .github/workflows/apply-glsl310.yml
+          git add -A
+          git commit -m 'GLSL: emit ES 3.10 shaders for GLES 3.1 hosts'
+          git push
